@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>Generatore PDF</title>
+    <link rel="stylesheet" href="https://code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css">
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; display: flex; }
+        .column { flex: 1; padding: 10px; }
+        .section { margin-bottom: 20px; border: 1px solid #ccc; padding: 10px; }
+        #products-list { max-height: 400px; overflow-y: auto; list-style: none; padding: 0; }
+        #products-list li { padding: 5px; border-bottom: 1px solid #ddd; cursor: move; display: flex; align-items: center; justify-content: space-between; }
+        #products-list li.title { font-weight: bold; background: #f0f0f0; }
+        .alert { background: red; color: white; }
+        #preview { width: 300px; height: 150px; border: 1px solid #000; }
+        #client-modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 20px; border: 1px solid #ccc; z-index: 1000; }
+        #overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 999; }
+        .delete-btn { margin-left: 10px; background: #ff4444; color: white; border: none; padding: 3px 8px; cursor: pointer; }
+        .delete-btn:hover { background: #cc0000; }
+        .category-tree { list-style: none; padding: 0; }
+        .category-tree ul { padding-left: 20px; }
+        .category-item { margin: 5px 0; }
+        #search-bar { width: 100%; padding: 8px; margin-bottom: 10px; box-sizing: border-box; }
+        #search-results { max-height: 150px; overflow-y: auto; border: 1px solid #ccc; padding: 5px; margin-bottom: 10px; }
+        .result-item { padding: 5px; display: flex; justify-content: space-between; align-items: center; }
+        .result-item:hover { background-color: #f0f0f0; }
+        .add-btn { background: #44cc44; color: white; border: none; padding: 3px 8px; cursor: pointer; }
+        .add-btn:hover { background: #33aa33; }
+        .add-btn:disabled { background: #cccccc; cursor: not-allowed; }
+        .error-message { color: red; padding: 10px; }
+    </style>
+</head>
+<body>
+    <div id="overlay"></div>
+    <div id="client-modal">
+        <h2>Inserisci Intestazione Cliente e Data</h2>
+        <label>Intestazione (max 100 parole):</label><br>
+        <textarea id="client_header" rows="5" cols="50"></textarea><br>
+        <label>Data (GG/MM/AAAA):</label><br>
+        <input type="text" id="client_date" placeholder="es. 17/03/2025"><br>
+        <button onclick="validateClientInfo()">OK</button>
+        <p id="client-error" style="color: red;"></p>
+    </div>
+
+    <div class="column">
+        <div class="section">
+            <h2>Categorie</h2>
+            <ul id="category-tree" class="category-tree"></ul>
+        </div>
+        <div class="section">
+            <h2>Prodotti</h2>
+            <input type="text" id="search-bar" placeholder="Cerca per nome o codice..." oninput="searchProducts()">
+            <div id="search-results"></div>
+            <ul id="products-list"></ul>
+            <button onclick="addTitle()">Aggiungi Titolo</button>
+            <button onclick="updateProductList()">Aggiorna Lista</button>
+        </div>
+    </div>
+
+    <div class="column">
+        <div class="section">
+            <h2>Personalizzazione</h2>
+            <label>Posizione Immagine:</label><br>
+            <input type="radio" name="image_pos" value="left" checked> Sinistra
+            <input type="radio" name="image_pos" value="right"> Destra<br>
+            <label>Larghezza Immagine (%):</label>
+            <input type="range" id="image_width" min="10" max="50" value="25"><br>
+            <label>Sfondo Principale:</label>
+            <select id="main_bg">
+                <option value="white">Bianco</option>
+                <option value="lightgrey">Grigio Chiaro</option>
+                <option value="lightblue">Azzurro</option>
+                <option value="lightgreen">Verde Chiaro</option>
+            </select><br>
+            <label>Sfondo Immagine:</label>
+            <select id="image_bg">
+                <option value="white">Bianco</option>
+                <option value="lightgrey">Grigio Chiaro</option>
+                <option value="lightblue">Azzurro</option>
+                <option value="lightgreen">Verde Chiaro</option>
+            </select><br>
+            <label>Sfondo Testo:</label>
+            <select id="text_bg">
+                <option value="white">Bianco</option>
+                <option value="lightgrey">Grigio Chiaro</option>
+                <option value="lightblue">Azzurro</option>
+                <option value="lightgreen">Verde Chiaro</option>
+            </select><br>
+            <label>Bordi:</label><br>
+            <input type="checkbox" id="border_all" checked> Tutti
+            <input type="checkbox" id="border_top"> Sopra
+            <input type="checkbox" id="border_bottom"> Sotto
+            <input type="checkbox" id="border_left"> Sinistra
+            <input type="checkbox" id="border_right"> Destra
+            <input type="checkbox" id="border_inner_h"> Interni Orizzontali
+            <input type="checkbox" id="border_inner_v"> Interni Verticali<br>
+            <label>Nome Agente:</label><input type="text" id="contact_name"><br>
+            <label>Telefono:</label><input type="text" id="contact_phone"><br>
+            <label>Email:</label><input type="text" id="contact_email"><br>
+            <button onclick="saveContactInfo()">Salva Dati Contatto</button>
+        </div>
+        <div class="section">
+            <h2>Anteprima Layout</h2>
+            <canvas id="preview"></canvas>
+        </div>
+        <button onclick="generatePDF()">Genera PDF</button>
+        <a href="/logout">Logout<br></a>
+        <label>ATTENZIONE! SE SIETE PIU' BASSI DEL LISTINO 6<br> ATTENDERE RISPOSTA DALLA DIREZIONE PRIMA DI PRESENTARE IL PREVENTIVO AL CLIENTE!</label>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
+    <script>
+        let products = [];
+        let categories = {};
+        let priceLists = {};
+        let customOrder = [];
+
+        $(document).ready(function() {
+            $('#products-list').sortable({
+                update: function() {
+                    customOrder = $('#products-list li').map(function() { return $(this).data('name'); }).get();
+                    console.log('Ordine aggiornato:', customOrder);
+                }
+            });
+            showClientModal();
+            fetch('/products', { credentials: 'include' })
+                .then(response => {
+                    console.log('Risposta /products:', response.status);
+                    if (response.status === 401) {
+                        window.location.href = '/login';
+                        throw new Error('Utente non autenticato');
+                    }
+                    if (!response.ok) {
+                        throw new Error(`Errore HTTP: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('Dati ricevuti:', {
+                        products: data.products ? data.products.length : 'nessun prodotto',
+                        categories: data.categories ? Object.keys(data.categories).length : 'nessuna categoria'
+                    });
+                    if (!data.products || !data.categories) {
+                        alert('Errore: dati prodotti o categorie non caricati.');
+                        return;
+                    }
+                    products = data.products;
+                    categories = data.categories;
+                    priceLists = data.price_lists;
+                    $('#contact_phone').val(data.contact_info.phone);
+                    $('#contact_name').val(data.contact_info.name);
+                    $('#contact_email').val(data.contact_info.email);
+                    renderCategories();
+                    renderProducts();
+                    updatePreview();
+                })
+                .catch(error => {
+                    console.error('Errore caricamento prodotti:', error);
+                    $('#products-list').html('<li class="error-message">Errore caricamento prodotti. Contatta l\'amministratore.</li>');
+                });
+        });
+
+        function showClientModal() {
+            $('#overlay, #client-modal').show();
+        }
+
+        function validateClientInfo() {
+            const header = $('#client_header').val().trim();
+            const date = $('#client_date').val().trim();
+            const dateRegex = /^\d{2}\/\d{2}\/\d{4}$/;
+            if (header.split(/\s+/).length > 100) {
+                $('#client-error').text('L’intestazione non può superare 100 parole.');
+                return;
+            }
+            if (!date || !dateRegex.test(date)) {
+                $('#client-error').text('Inserisci una data valida (GG/MM/AAAA).');
+                return;
+            }
+            $('#overlay, #client-modal').hide();
+        }
+
+        function searchProducts() {
+            const query = $('#search-bar').val().trim().toLowerCase();
+            console.log('Ricerca avviata:', { query });
+            if (query.length < 2) {
+                $('#search-results').empty();
+                return;
+            }
+
+            fetch(`/search_products?query=${encodeURIComponent(query)}`, { credentials: 'include' })
+                .then(response => {
+                    console.log('Risposta /search_products:', response.status);
+                    if (!response.ok) {
+                        throw new Error(`Errore HTTP: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('Risultati ricerca:', data.products);
+                    if (!data.products || data.products.length === 0) {
+                        $('#search-results').html('<p class="error-message">Nessun prodotto trovato.</p>');
+                    } else {
+                        renderSearchResults(data.products);
+                    }
+                })
+                .catch(error => {
+                    console.error('Errore nella ricerca:', error);
+                    $('#search-results').html('<p class="error-message">Errore durante la ricerca. Verifica la connessione al server.</p>');
+                });
+        }
+
+        function renderSearchResults(results) {
+            const container = $('#search-results');
+            container.empty();
+            results.forEach(product => {
+                const isAlreadyAdded = customOrder.includes(product.nome);
+                const item = $(`
+                    <div class="result-item">
+                        ${product.nome} (${product.codice})
+                        <button class="add-btn" data-nome="${product.nome}" ${isAlreadyAdded ? 'disabled' : ''}>
+                            ${isAlreadyAdded ? 'Aggiunto' : 'Aggiungi'}
+                        </button>
+                    </div>
+                `);
+                container.append(item);
+            });
+            console.log('Risultati renderizzati:', results.length);
+        }
+
+        $(document).on('click', '.add-btn', function() {
+            const nome = $(this).data('nome');
+            addProductToList(nome);
+        });
+
+        function addProductToList(nome) {
+            if (!customOrder.includes(nome)) {
+                customOrder.push(nome);
+                console.log('Prodotto aggiunto:', { nome, customOrder });
+                renderProducts();
+            } else {
+                console.log('Prodotto già presente:', { nome, customOrder });
+            }
+            $('#search-bar').val('');
+            $('#search-results').empty();
+        }
+
+        function renderCategories() {
+            const catTree = $('#category-tree');
+            catTree.empty();
+            Object.values(categories).forEach(cat => {
+                if (cat.parent === 0) {
+                    catTree.append(buildCategoryNode(cat));
+                }
+            });
+        }
+
+        function buildCategoryNode(category) {
+            const li = $(`
+                <li class="category-item">
+                    <input type="checkbox" id="cat-${category.id}" onchange="updateProducts()">
+                    <label for="cat-${category.id}">${category.name}</label>
+                </li>
+            `);
+            if (category.children && category.children.length > 0) {
+                const ul = $('<ul></ul>');
+                category.children.forEach(child => {
+                    ul.append(buildCategoryNode(child));
+                });
+                li.append(ul);
+            }
+            return li;
+        }
+
+        function updateProducts() {
+            const selectedCategoryIds = $('input[type="checkbox"]:checked').map(function() {
+                return parseInt(this.id.replace('cat-', ''));
+            }).get();
+
+            // Mantieni i prodotti aggiunti manualmente
+            const manuallyAddedProducts = customOrder.filter(item => 
+                !item.startsWith('--- ') && !products.some(p => p.nome === item && p.category_ids.some(catId => selectedCategoryIds.includes(catId) || isChildOfSelected(catId, selectedCategoryIds)))
+            );
+
+            const filteredProducts = products.filter(p => {
+                return p.category_ids.some(catId => {
+                    return selectedCategoryIds.includes(catId) || isChildOfSelected(catId, selectedCategoryIds);
+                });
+            });
+
+            // Filtra customOrder mantenendo titoli, prodotti filtrati e prodotti aggiunti manualmente
+            customOrder = customOrder.filter(item => 
+                item.startsWith('--- ') || filteredProducts.some(p => p.nome === item) || manuallyAddedProducts.includes(item)
+            );
+
+            // Aggiungi prodotti filtrati non ancora in customOrder
+            filteredProducts.forEach(p => {
+                if (!customOrder.includes(p.nome)) customOrder.push(p.nome);
+            });
+
+            console.log('Aggiornamento prodotti:', { selectedCategoryIds, customOrder, manuallyAddedProducts });
+            renderProducts();
+        }
+
+        function isChildOfSelected(catId, selectedIds) {
+            const category = Object.values(categories).find(c => c.id === catId);
+            if (!category || category.parent === 0) return false;
+            if (selectedIds.includes(category.parent)) return true;
+            return isChildOfSelected(category.parent, selectedIds);
+        }
+
+        function renderProducts() {
+            console.log('Render prodotti, customOrder:', customOrder);
+            const prodList = $('#products-list');
+            prodList.empty();
+            customOrder.forEach(item => {
+                if (item.startsWith('--- ') && item.endsWith(' ---')) {
+                    prodList.append(`<li class="title" data-name="${item}">${item}</li>`);
+                } else {
+                    const prod = products.find(p => p.nome === item);
+                    if (prod) {
+                        const price = prod.custom_price ?? prod.prices[prod.selected_listino] ?? 'N/A';
+                        const listino_6 = prod.prices['listino_6'];
+                        const isAlert = price !== 'N/A' && listino_6 && price < listino_6 ? 'alert' : '';
+                        prodList.append(`
+                            <li data-name="${prod.nome}" class="${isAlert}">
+                                <span>
+                                    ${prod.nome} 
+                                    <select onchange="updateListino('${prod.nome}', this.value)">
+                                        <option value="">Nessuno</option>
+                                        ${Object.entries(priceLists).map(([k, v]) => 
+                                            `<option value="${k}" ${k === prod.selected_listino ? 'selected' : ''}>${v}</option>`).join('')}
+                                    </select>
+                                    <input type="number" value="${price === 'N/A' ? '' : price}" onchange="updatePrice('${prod.nome}', this.value)" style="width: 60px;">
+                                </span>
+                                <button class="delete-btn" onclick="deleteProduct('${prod.nome}')">Elimina</button>
+                            </li>
+                        `);
+                    }
+                }
+            });
+        }
+
+        function addTitle() {
+            const title = prompt("Inserisci il titolo (max 5 parole):");
+            if (title && title.split(' ').length <= 5) {
+                customOrder.push(`--- ${title} ---`);
+                console.log('Titolo aggiunto:', { title, customOrder });
+                renderProducts();
+            } else if (title) {
+                alert("Il titolo non può superare 5 parole.");
+            }
+        }
+
+        function updateListino(nome, listino) {
+            console.log('Aggiornamento listino:', { nome, listino });
+            fetch('/update_product', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ nome, selected_listino: listino || null })
+            })
+                .then(response => {
+                    console.log('Risposta /update_product:', response.status);
+                    if (!response.ok) throw new Error(`Errore HTTP: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('Prodotto aggiornato:', data.product);
+                    const updatedProduct = data.product;
+                    const prod = products.find(p => p.nome === updatedProduct.nome);
+                    if (prod) {
+                        prod.selected_listino = updatedProduct.selected_listino || prod.selected_listino;
+                        prod.custom_price = updatedProduct.custom_price;
+                        console.log('Stato prodotto aggiornato:', prod);
+                    } else {
+                        console.warn('Prodotto non trovato in products:', updatedProduct.nome);
+                    }
+                    updateProducts();
+                })
+                .catch(error => {
+                    console.error('Errore aggiornamento listino:', error);
+                    alert('Errore durante l\'aggiornamento del listino.');
+                });
+        }
+
+        function updatePrice(nome, price) {
+            console.log('Aggiornamento prezzo:', { nome, price });
+            fetch('/update_product', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ nome, custom_price: price ? parseFloat(price) : null })
+            })
+                .then(response => {
+                    console.log('Risposta /update_product:', response.status);
+                    if (!response.ok) throw new Error(`Errore HTTP: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('Prodotto aggiornato:', data.product);
+                    const updatedProduct = data.product;
+                    const prod = products.find(p => p.nome === updatedProduct.nome);
+                    if (prod) {
+                        prod.selected_listino = updatedProduct.selected_listino || prod.selected_listino;
+                        prod.custom_price = updatedProduct.custom_price;
+                        console.log('Stato prodotto aggiornato:', prod);
+                    } else {
+                        console.warn('Prodotto non trovato in products:', updatedProduct.nome);
+                    }
+                    updateProducts();
+                })
+                .catch(error => {
+                    console.error('Errore aggiornamento prezzo:', error);
+                    alert('Errore durante l\'aggiornamento del prezzo.');
+                });
+        }
+
+        function deleteProduct(nome) {
+            if (confirm(`Vuoi eliminare ${nome}?`)) {
+                fetch('/delete_product', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ nome })
+                })
+                    .then(response => {
+                        console.log('Risposta /delete_product:', response.status);
+                        if (!response.ok) throw new Error(`Errore HTTP: ${response.status}`);
+                        return response.json();
+                    })
+                    .then(data => {
+                        if (data.message.includes("eliminato")) {
+                            products = products.filter(p => p.nome !== nome);
+                            customOrder = customOrder.filter(item => item !== nome);
+                            console.log('Prodotto eliminato:', { nome, customOrder });
+                            renderProducts();
+                        }
+                        alert(data.message);
+                    })
+                    .catch(error => {
+                        console.error('Errore eliminazione:', error);
+                        alert('Errore durante l\'eliminazione del prodotto.');
+                    });
+            }
+        }
+
+        function saveContactInfo() {
+            const contactData = {
+                phone: $('#contact_phone').val(),
+                agent_name: $('#contact_name').val(),
+                email: $('#contact_email').val()
+            };
+            console.log('Salvataggio dati contatto:', contactData);
+            fetch('/update_contact', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify(contactData)
+            })
+                .then(response => {
+                    console.log('Risposta /update_contact:', response.status);
+                    if (!response.ok) throw new Error(`Errore HTTP: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('Risposta salvataggio contatto:', data);
+                    alert(data.message);
+                })
+                .catch(error => {
+                    console.error('Errore salvataggio contatti:', error);
+                    alert('Errore durante il salvataggio dei dati di contatto.');
+                });
+        }
+
+        function updatePreview() {
+            const canvas = document.getElementById('preview');
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width, height = canvas.height;
+            const imgWidth = width * ($('#image_width').val() / 100);
+            const pos = $('input[name="image_pos"]:checked').val();
+            ctx.clearRect(0, 0, width, height);
+            ctx.fillStyle = $('#main_bg').val(); ctx.fillRect(0, 0, width, height);
+            ctx.fillStyle = $('#image_bg').val(); ctx.fillRect(pos === 'left' ? 0 : width - imgWidth, 0, imgWidth, height);
+            ctx.fillStyle = $('#text_bg').val(); ctx.fillRect(pos === 'left' ? imgWidth : 0, 0, width - imgWidth, height);
+            ctx.strokeStyle = 'black';
+            if ($('#border_all').is(':checked') || $('#border_top').is(':checked')) ctx.strokeRect(0, 0, width, 1);
+            if ($('#border_all').is(':checked') || $('#border_bottom').is(':checked')) ctx.strokeRect(0, height-1, width, 1);
+            if ($('#border_all').is(':checked') || $('#border_left').is(':checked')) ctx.strokeRect(0, 0, 1, height);
+            if ($('#border_all').is(':checked') || $('#border_right').is(':checked')) ctx.strokeRect(width-1, 0, 1, height);
+            if ($('#border_all').is(':checked') || $('#border_inner_v').is(':checked')) ctx.strokeRect(imgWidth, 0, 1, height);
+        }
+
+        function generatePDF() {
+            const selectedCategoryIds = $('input[type="checkbox"]:checked').map(function() { 
+                return parseInt(this.id.replace('cat-', '')); 
+            }).get();
+            if (!selectedCategoryIds.length) {
+                alert("Seleziona almeno una categoria.");
+                return;
+            }
+            const data = {
+                selected_categories: selectedCategoryIds,
+                custom_order: customOrder,
+                layout_settings: {
+                    image_position: $('input[name="image_pos"]:checked').val(),
+                    image_width: $('#image_width').val() / 100
+                },
+                color_settings: {
+                    main_bg: $('#main_bg').val(),
+                    image_bg: $('#image_bg').val(),
+                    text_bg: $('#text_bg').val()
+                },
+                border_settings: {
+                    all: $('#border_all').is(':checked'),
+                    top: $('#border_top').is(':checked'),
+                    bottom: $('#border_bottom').is(':checked'),
+                    left: $('#border_left').is(':checked'),
+                    right: $('#border_right').is(':checked'),
+                    inner_h: $('#border_inner_h').is(':checked'),
+                    inner_v: $('#border_inner_v').is(':checked')
+                },
+                client_header: $('#client_header').val(),
+                client_date: $('#client_date').val()
+            };
+            console.log('Generazione PDF, dati inviati:', data);
+            fetch('/generate_pdf', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify(data)
+            })
+                .then(response => {
+                    console.log('Risposta /generate_pdf:', response.status);
+                    if (!response.ok) throw new Error(`Errore HTTP: ${response.status}`);
+                    return response.blob();
+                })
+                .then(blob => {
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'catalogo.pdf';
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    console.log('PDF generato con successo');
+                })
+                .catch(error => {
+                    console.error('Errore generazione PDF:', error);
+                    alert('Errore durante la generazione del PDF.');
+                });
+        }
+
+        $('#image_width, #main_bg, #image_bg, #text_bg, input[name="image_pos"], input[type="checkbox"]').on('change', updatePreview);
+
+        function updateProductList() {
+            updateProducts();
+        }
+    </script>
+</body>
+</html>

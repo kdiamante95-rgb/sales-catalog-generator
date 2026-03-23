@@ -1,0 +1,11 @@
+Flask
+Flask-WTF
+Flask-Login
+requests
+reportlab
+beautifulsoup4
+Pillow
+gunicorn
+mysql-connector-python
+scrypt
+werkzeug

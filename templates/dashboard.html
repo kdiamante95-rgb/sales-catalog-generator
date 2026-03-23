@@ -1,0 +1,1138 @@
+
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>Generatore Cataloghi</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <link rel="stylesheet" href="https://code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css">
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 0; background-color: #f8f9fa; }
+        .container { display: flex; padding: 15px; gap: 15px; }
+        .column { flex: 1; display: flex; flex-direction: column; gap: 15px; }
+        .section { background: white; border: 1px solid #dee2e6; padding: 15px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        h1, h2 { color: #343a40; border-bottom: 2px solid #007bff; padding-bottom: 10px; margin-top: 0; }
+        button { background-color: #007bff; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; transition: background-color 0.2s; }
+        button:hover { background-color: #0056b3; }
+        button:disabled { background-color: #6c757d; cursor: not-allowed; }
+        #products-list { min-height: 100px; max-height: 50vh; overflow-y: auto; list-style: none; padding: 0; border: 1px solid #ddd; border-radius: 5px; }
+        #products-list li { padding: 8px 12px; border-bottom: 1px solid #e9ecef; cursor: move; display: flex; align-items: center; justify-content: space-between; background: white; }
+        #products-list li.title { font-weight: bold; background: #e9ecef; color: #495057; }
+        #products-list li.category-title { background: #dfe7f4; }
+        #products-list li .title-label { flex: 1; text-align: center; }
+        .alert { background: #fff3cd; border-left: 4px solid #ffc107; }
+        #preview { width: 100%; height: 150px; border: 1px solid #000; box-sizing: border-box; }
+        .modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 30px; border-radius: 8px; z-index: 1000; box-shadow: 0 5px 15px rgba(0,0,0,0.3); width: 400px; }
+        #overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 999; }
+        .delete-btn { background: #dc3545; font-weight: bold; padding: 3px 8px; }
+        .delete-btn:hover { background: #c82333; }
+        .rename-btn { background: #495057; font-weight: bold; padding: 3px 8px; }
+        .rename-btn:hover { background: #343a40; }
+        .customization-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .customization-grid label, .modal-form label, .borders-form > label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .customization-grid select, .customization-grid input, .modal-form input, .modal-form textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #ced4da; border-radius: 4px; }
+        .bulk-actions { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; }
+        .bulk-actions select { flex-grow: 1; padding: 8px; }
+        .list-controls { margin-top: 10px; display: flex; gap: 10px; }
+        #clear-list-btn { background-color: #dc3545; }
+        #clear-list-btn:hover { background-color: #c82333; }
+        .borders-form .options-container { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+        .borders-form .options-container span { display: flex; align-items: center; }
+        .borders-form .options-container label { font-weight: normal; margin-left: 5px; }
+        .modal.large { width: min(960px, calc(100vw - 30px)); }
+        .modal-layout { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(280px, 1.2fr); gap: 20px; }
+        .recent-sessions { display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; }
+        .recent-session-item { border: 1px solid #dee2e6; border-radius: 8px; padding: 12px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+        .recent-session-item strong { display: block; color: #212529; }
+        .recent-session-meta { font-size: 0.9rem; color: #6c757d; }
+        .recent-session-info { flex: 1; min-width: 0; }
+        .recent-session-actions { display: flex; align-items: center; gap: 10px; }
+        .recent-session-pin { display: flex; align-items: center; gap: 6px; color: #495057; font-size: 0.9rem; }
+        .recent-session-group { display: flex; flex-direction: column; gap: 10px; }
+        .recent-session-group-title { margin: 6px 0 0; color: #343a40; font-size: 1rem; }
+        .secondary-btn { background-color: #6c757d; }
+        .secondary-btn:hover { background-color: #545b62; }
+        .empty-state { color: #6c757d; font-size: 0.95rem; }
+        .header-actions { display: flex; gap: 10px; align-items: center; }
+        .inline-actions { display: flex; gap: 8px; }
+        .recent-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .status-note { font-size: 0.9rem; color: #6c757d; margin-top: 8px; }
+        .checkbox-line { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: #343a40; }
+        .checkbox-line input { width: auto; }
+        .help-list { margin: 0; padding-left: 20px; color: #343a40; }
+        .help-list li { margin-bottom: 10px; }
+        .manual-product-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        .manual-product-form .full-width { grid-column: 1 / -1; }
+        .manual-product-form textarea, .manual-product-form input { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #ced4da; border-radius: 4px; }
+        .manual-product-actions { display: flex; gap: 10px; }
+        .manual-product-actions button { flex: 1; }
+        .manual-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; background: #e9ecef; color: #495057; }
+        .product-label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+        .edit-btn { background: #198754; font-weight: bold; padding: 3px 8px; }
+        .edit-btn:hover { background: #157347; }
+        @media (max-width: 1100px) {
+            .container { flex-direction: column; }
+        }
+        @media (max-width: 800px) {
+            .modal-layout { grid-template-columns: 1fr; }
+            .manual-product-form { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div id="overlay"></div>
+    <div id="client-modal" class="modal large">
+        <h2>Cliente, Data e Sessioni Recenti</h2>
+        <div class="modal-layout">
+            <div class="modal-form">
+                <label for="client_name">Nome Cliente:</label>
+                <input type="text" id="client_name" maxlength="120">
+                <label for="client_header">Intestazione / Note Offerta: massimo 2 righe</label>
+                <textarea id="client_header" rows="5"></textarea>
+                <label for="client_date">Data Offerta:</label>
+                <input type="text" id="client_date">
+                <label class="checkbox-line" for="save_persistent">
+                    <input type="checkbox" id="save_persistent">
+                    Mantieni questo catalogo tra i 3 salvati
+                </label>
+                <p class="status-note">Puoi tenere fino a 3 cataloghi salvati in alto e gli altri 7 più recenti sotto. Caricane uno, cambia cliente o data e rigenera.</p>
+                <div class="inline-actions" style="margin-top: 15px;">
+                    <button onclick="validateClientInfo()" style="width: 100%;">Conferma</button>
+                    <button type="button" onclick="saveCurrentDraft()" style="width: 100%;">Salva Bozza</button>
+                    <button type="button" class="secondary-btn" onclick="resetCurrentDraft()" style="width: 100%;">Nuovo Preventivo</button>
+                </div>
+            </div>
+            <div>
+                <div class="recent-panel-header">
+                    <h3 style="margin: 0;">Memoria Cataloghi</h3>
+                    <button type="button" class="secondary-btn" onclick="fetchRecentSessions()">Aggiorna</button>
+                </div>
+                <div id="recent-sessions-modal" class="recent-sessions"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="agent-modal" class="modal">
+        <h2>Modifica Dati Agente</h2>
+        <div class="modal-form">
+            <label for="contact_name_modal">Nome Agente:</label>
+            <input type="text" id="contact_name_modal" value="{{ user.agent_name }}">
+            <label for="contact_phone_modal">Telefono:</label>
+            <input type="text" id="contact_phone_modal" value="{{ user.phone }}">
+            <label for="contact_email_modal">Email:</label>
+            <input type="text" id="contact_email_modal" value="{{ user.email }}">
+            <button onclick="saveContactInfo()" style="width: 100%; margin-top: 15px;">Salva e Chiudi</button>
+        </div>
+    </div>
+
+    <div id="help-modal" class="modal large">
+        <h2>Aiuto Creatore Cataloghi</h2>
+        <ol class="help-list">
+            <li>Compila cliente, note offerta e data. Mantieni le note entro 2 righe per evitare una pagina extra in copertina.</li>
+            <li>Seleziona le categorie per importare i prodotti da catalogo oppure aggiungi un prodotto fuori catalogo con nome, descrizione, immagine e prezzo.</li>
+            <li>Nel riquadro Ordina e Personalizza puoi trascinare prodotti e gruppi, rinominare i gruppi con il tasto R e impostare listino o prezzo manuale.</li>
+            <li>Usa Salva Bozza per conservare il lavoro. I cataloghi salvati restano in alto, quelli recenti sotto.</li>
+            <li>Quando premi Genera PDF, il sistema controlla i prezzi live per i prodotti di catalogo e ti avvisa se ci sono aggiornamenti o prezzi manuali sotto soglia.</li>
+        </ol>
+        <button type="button" class="secondary-btn" onclick="closeHelpModal()" style="width: 100%; margin-top: 15px;">Chiudi</button>
+    </div>
+
+    <div class="container">
+        <div class="column">
+            <div class="header-actions"><h1 style="margin-bottom: 0;">Generatore Cataloghi</h1><button type="button" class="secondary-btn" onclick="showHelpModal()">Aiuto</button>{% if can_manage_users %}<a href="/admin/users">Gestione Utenti</a>{% endif %}<a href="/logout">Logout</a></div>
+            <div class="section">
+                <div class="recent-panel-header">
+                    <h2 style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">Cataloghi Recenti</h2>
+                    <button type="button" class="secondary-btn" onclick="showClientModal()">Apri Memoria</button>
+                </div>
+                <div id="recent-sessions-panel" class="recent-sessions"></div>
+            </div>
+            <div class="section"><h2>1. Seleziona Categorie</h2><ul id="category-tree"></ul></div>
+        </div>
+
+        <div class="column">
+            <div class="section">
+                <h2>2. Aggiungi Prodotti a mano</h2>
+                <div class="manual-product-form">
+                    <input type="hidden" id="manual_product_id">
+                    <div>
+                        <label for="manual_product_name">Nome prodotto fuori catalogo</label>
+                        <input type="text" id="manual_product_name" maxlength="150" placeholder="Nome prodotto">
+                    </div>
+                    <div>
+                        <label for="manual_product_price">Prezzo</label>
+                        <input type="number" id="manual_product_price" step="0.01" min="0" placeholder="Prezzo manuale">
+                    </div>
+                    <div class="full-width">
+                        <label for="manual_product_description">Descrizione</label>
+                        <textarea id="manual_product_description" rows="4" placeholder="Descrizione prodotto"></textarea>
+                    </div>
+                    <div class="full-width">
+                        <label for="manual_product_image">URL immagine</label>
+                        <input type="url" id="manual_product_image" placeholder="https://...">
+                    </div>
+                    <div class="manual-product-actions full-width">
+                        <button type="button" onclick="saveManualProduct()">Salva prodotto fuori catalogo</button>
+                        <button type="button" class="secondary-btn" onclick="resetManualProductForm()">Annulla</button>
+                    </div>
+                </div>
+                <h3 style="margin: 18px 0 8px; color: #343a40;">Ricerca prodotti a catalogo</h3>
+                <input type="text" id="search-bar" placeholder="Cerca per nome o codice..."><div id="search-results"></div>
+            </div>
+            <div class="section">
+                <h2>3. Ordina e Personalizza</h2>
+                <div class="bulk-actions">
+                    <label for="bulk_listino_select" style="white-space: nowrap;">Azioni Rapide:</label>
+                    <select id="bulk_listino_select"><option value="">Seleziona un listino...</option></select>
+                    <button onclick="applyBulkListino()">Applica a tutti</button>
+                </div>
+                <p class="status-note">Puoi rinominare i gruppi con il tasto R e trascinare i prodotti dentro gruppi diversi, anche se i nomi gruppo non corrispondono alle categorie reali.</p>
+                <ul id="products-list"></ul>
+                <div class="list-controls">
+                    <button onclick="addTitle()">Aggiungi Gruppo</button>
+                    <button id="clear-list-btn" onclick="clearProductList()">Elimina Lista</button>
+                </div>
+            </div>
+            <div class="section">
+                <h2>4. Layout PDF</h2>
+                <div class="customization-grid">
+                    <div><label>Posizione Immagine:</label><select id="image_pos"><option value="left" selected>Sinistra</option><option value="right">Destra</option></select></div>
+                    <div><label>Larghezza Immagine (%):</label><input type="range" id="image_width" min="10" max="50" value="25"></div>
+                    <div><label>Sfondo Principale:</label><select id="main_bg"><option value="white" selected>Bianco</option><option value="lightgrey">Grigio</option><option value="lightblue">Azzurro</option></select></div>
+                    <div><label>Sfondo Immagine:</label><select id="image_bg"><option value="white" selected>Bianco</option><option value="lightgrey">Grigio</option><option value="lightblue">Azzurro</option></select></div>
+                    <div><label>Sfondo Testo:</label><select id="text_bg"><option value="white" selected>Bianco</option><option value="lightgrey">Grigio</option><option value="lightblue">Azzurro</option></select></div>
+                </div>
+                <div class="borders-form">
+                    <label>Bordi Tabella:</label>
+                    <div class="options-container">
+                        <span><input type="checkbox" id="border_all" checked> <label for="border_all">Tutti</label></span>
+                        <span><input type="checkbox" id="border_top"> <label for="border_top">Sopra</label></span>
+                        <span><input type="checkbox" id="border_bottom"> <label for="border_bottom">Sotto</label></span>
+                        <span><input type="checkbox" id="border_inner_v"> <label for="border_inner_v">Verticale Interno</label></span>
+                    </div>
+                </div>
+                <div style="margin-top: 15px;"><label>Anteprima Layout:</label><canvas id="preview"></canvas></div>
+                <button onclick="showAgentModal()" style="width: 100%; margin-top: 15px; background-color: #6c757d;">Modifica Dati Agente</button>
+            </div>
+            <div class="inline-actions">
+                <button type="button" onclick="saveCurrentDraft()" style="width: 100%;">Salva Bozza</button>
+                <button id="generate-pdf-btn" onclick="generatePDF()" style="width: 100%; padding: 1rem; font-size: 1.2rem; background: #28a745;">Genera PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
+    <script>
+        let allProducts = [], manualProducts = [], categories = {}, priceLists = {}, customOrder = [], recentSessions = [], productsLoaded = false, pendingSessionPayload = null, manualProductSequence = 1, currentManualEditId = null;
+
+        $(document).ready(function() {
+            $('#products-list').sortable({
+                start: function(event, ui) {
+                    const itemName = ui.item.data('name');
+                    const titleInfo = parseTitleMarker(itemName);
+                    if (!titleInfo || titleInfo.type !== 'category') {
+                        return;
+                    }
+
+                    const groupedItems = [];
+                    let nextItem = ui.item.next();
+                    while (nextItem.length) {
+                        const nextName = nextItem.data('name');
+                        if (isTitleMarker(nextName)) {
+                            break;
+                        }
+                        const currentItem = nextItem;
+                        nextItem = nextItem.next();
+                        groupedItems.push(currentItem.detach());
+                    }
+                    ui.item.data('groupedItems', groupedItems);
+                },
+                stop: function(event, ui) {
+                    const groupedItems = ui.item.data('groupedItems');
+                    if (Array.isArray(groupedItems) && groupedItems.length) {
+                        groupedItems.forEach(groupedItem => ui.item.after(groupedItem));
+                        ui.item.removeData('groupedItems');
+                    }
+                    syncCustomOrderFromDom();
+                },
+                update: syncCustomOrderFromDom
+            });
+            showClientModal();
+            fetchData();
+            fetchRecentSessions();
+            $('#image_pos, #image_width, #main_bg, #image_bg, #text_bg, input[id^="border_"]').on('change', updatePreview);
+        });
+
+        function getCsrfToken() {
+            return document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+        }
+
+        function fetchJson(url, options = {}) {
+            const requestOptions = { ...options };
+            requestOptions.headers = { ...(options.headers || {}) };
+            if ((requestOptions.method || 'GET').toUpperCase() !== 'GET') {
+                requestOptions.headers['X-CSRFToken'] = getCsrfToken();
+            }
+            return fetch(url, requestOptions);
+        }
+        
+        function fetchData() {
+            fetchJson(window.location.origin + '/data').then(response => {
+                if (!response.ok) { if (response.status === 401) window.location.href = '/login'; throw new Error(`Errore: ${response.status}`); }
+                return response.json();
+            }).then(data => {
+                allProducts = data.products; categories = data.categories; priceLists = data.price_lists;
+                productsLoaded = true;
+                renderCategories();
+                populateBulkListinoSelect();
+                updatePreview();
+                if (pendingSessionPayload) {
+                    applySessionPayload(pendingSessionPayload);
+                    pendingSessionPayload = null;
+                }
+            }).catch(error => { console.error('Errore caricamento dati:', error); alert('Errore critico nel caricamento dati.'); });
+        }
+
+        function fetchRecentSessions() {
+            fetchJson(window.location.origin + '/recent_sessions').then(response => {
+                if (!response.ok) throw new Error('Errore nel caricamento delle sessioni recenti.');
+                return response.json();
+            }).then(data => {
+                recentSessions = data.sessions || [];
+                renderRecentSessions('#recent-sessions-modal');
+                renderRecentSessions('#recent-sessions-panel');
+            }).catch(error => {
+                console.error('Errore caricamento sessioni recenti:', error);
+                renderRecentSessions('#recent-sessions-modal', 'Memoria recente non disponibile.');
+                renderRecentSessions('#recent-sessions-panel', 'Memoria recente non disponibile.');
+            });
+        }
+
+        function renderRecentSessions(selector, emptyMessage = 'Nessun catalogo recente disponibile.') {
+            const container = $(selector);
+            container.empty();
+            if (!recentSessions.length) {
+                container.append(`<div class="empty-state">${emptyMessage}</div>`);
+                return;
+            }
+
+            const persistentSessions = recentSessions.filter(sessionItem => sessionItem.is_persistent);
+            const transientSessions = recentSessions.filter(sessionItem => !sessionItem.is_persistent);
+
+            appendSessionGroup(container, 'Salvati', persistentSessions, 'Nessun catalogo salvato.');
+            appendSessionGroup(container, 'Recenti', transientSessions, 'Nessun catalogo recente disponibile.');
+        }
+
+        function appendSessionGroup(container, title, sessions, emptyMessage) {
+            const group = $('<div class="recent-session-group"></div>');
+            group.append(`<div class="recent-session-group-title">${title}</div>`);
+
+            if (!sessions.length) {
+                group.append(`<div class="empty-state">${emptyMessage}</div>`);
+                container.append(group);
+                return;
+            }
+
+            sessions.forEach(sessionItem => {
+                const clientLabel = escapeHtml(sessionItem.client_name || 'Cliente senza nome');
+                const dateLabel = escapeHtml(sessionItem.client_date || 'Data non impostata');
+                const headerLabel = escapeHtml((sessionItem.client_header || '').slice(0, 80));
+                const card = $(`
+                    <div class="recent-session-item">
+                        <div class="recent-session-info">
+                            <strong>${clientLabel}</strong>
+                            <div class="recent-session-meta">${dateLabel} · ${sessionItem.product_count} elementi</div>
+                            <div class="recent-session-meta">${headerLabel || 'Nessuna nota aggiuntiva'}</div>
+                        </div>
+                        <div class="recent-session-actions">
+                            <label class="recent-session-pin">
+                                <input type="checkbox" ${sessionItem.is_persistent ? 'checked' : ''} onchange="toggleRecentSessionPersistent(this, '${sessionItem.session_id}')">
+                                Salvato
+                            </label>
+                            <button type="button" onclick="loadRecentSession('${sessionItem.session_id}')">Carica</button>
+                        </div>
+                    </div>
+                `);
+                group.append(card);
+            });
+
+            container.append(group);
+        }
+
+        function toggleRecentSessionPersistent(checkbox, sessionId) {
+            fetchJson(`${window.location.origin}/recent_sessions/${sessionId}/persistent`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ is_persistent: checkbox.checked })
+            }).then(response => {
+                if (!response.ok) {
+                    return response.json().then(data => {
+                        throw new Error(data.message || 'Errore aggiornamento stato salvato.');
+                    });
+                }
+                return response.json();
+            }).then(() => {
+                fetchRecentSessions();
+            }).catch(error => {
+                checkbox.checked = !checkbox.checked;
+                alert(error.message || 'Impossibile aggiornare il catalogo salvato.');
+            });
+        }
+
+        function loadRecentSession(sessionId) {
+            fetchJson(`${window.location.origin}/recent_sessions/${sessionId}`).then(response => {
+                if (!response.ok) throw new Error('Sessione non trovata.');
+                return response.json();
+            }).then(data => {
+                if (!productsLoaded) {
+                    pendingSessionPayload = { ...data.payload, is_persistent: false };
+                } else {
+                    applySessionPayload({ ...data.payload, is_persistent: false });
+                }
+                showClientModal();
+            }).catch(error => {
+                console.error('Errore caricamento sessione:', error);
+                alert('Impossibile caricare la sessione selezionata.');
+            });
+        }
+
+        function applySessionPayload(payload) {
+            resetProductState();
+            customOrder = Array.isArray(payload.custom_order) ? [...payload.custom_order] : [];
+
+            (payload.products || []).forEach(savedProduct => {
+                if (savedProduct.item_type === 'manual') {
+                    const manualId = String(savedProduct.manual_id || '').trim();
+                    if (!manualId) {
+                        return;
+                    }
+                    manualProducts.push({
+                        item_type: 'manual',
+                        manual_id: manualId,
+                        order_key: savedProduct.order_key || buildManualOrderKey(manualId),
+                        nome: savedProduct.nome || 'Prodotto fuori catalogo',
+                        descr: savedProduct.descr || '',
+                        url_img: savedProduct.url_img || '',
+                        custom_price: savedProduct.custom_price ?? null,
+                        saved_resolved_price: savedProduct.resolved_price ?? null,
+                        selected_listino: null
+                    });
+                    const numericId = parseInt(manualId, 10);
+                    if (!Number.isNaN(numericId)) {
+                        manualProductSequence = Math.max(manualProductSequence, numericId + 1);
+                    }
+                    return;
+                }
+
+                const prod = allProducts.find(item => item.codice === savedProduct.codice);
+                if (!prod) return;
+                prod.selected_listino = savedProduct.selected_listino || null;
+                prod.custom_price = savedProduct.custom_price ?? null;
+                prod.saved_resolved_price = savedProduct.resolved_price ?? null;
+            });
+
+            $('#client_name').val(payload.client_name || '');
+            $('#client_header').val(payload.client_header || '');
+            $('#client_date').val(payload.client_date || defaultDateValue());
+            $('#save_persistent').prop('checked', Boolean(payload.is_persistent));
+            $('#image_pos').val(payload.layout_settings?.image_position || 'left');
+            $('#image_width').val(Math.round((payload.layout_settings?.image_width || 0.25) * 100));
+            $('#main_bg').val(payload.color_settings?.main_bg || 'white');
+            $('#image_bg').val(payload.color_settings?.image_bg || 'white');
+            $('#text_bg').val(payload.color_settings?.text_bg || 'white');
+            $('#border_all').prop('checked', Boolean(payload.border_settings?.all));
+            $('#border_top').prop('checked', Boolean(payload.border_settings?.top));
+            $('#border_bottom').prop('checked', Boolean(payload.border_settings?.bottom));
+            $('#border_inner_v').prop('checked', Boolean(payload.border_settings?.inner_v));
+            renderProducts();
+            updatePreview();
+        }
+
+        function resetProductState() {
+            allProducts.forEach(product => {
+                product.selected_listino = null;
+                product.custom_price = null;
+                product.saved_resolved_price = null;
+            });
+            manualProducts = [];
+            manualProductSequence = 1;
+            currentManualEditId = null;
+            resetManualProductForm();
+        }
+
+        function defaultDateValue() {
+            const today = new Date(), d = today.getDate(), m = today.getMonth() + 1, y = today.getFullYear();
+            return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+        }
+
+        function resetCurrentDraft() {
+            customOrder = [];
+            resetProductState();
+            $('#client_name').val('');
+            $('#client_header').val('');
+            $('#client_date').val(defaultDateValue());
+            $('#save_persistent').prop('checked', false);
+            $('#search-bar').val('');
+            $('#search-results').empty().hide();
+            renderProducts();
+            updatePreview();
+        }
+
+        function buildSessionPayload() {
+            const productsToSend = customOrder
+                .map(orderKey => {
+                    const manualProduct = findManualProductByOrderKey(orderKey);
+                    if (manualProduct) {
+                        return {
+                            item_type: 'manual',
+                            manual_id: manualProduct.manual_id,
+                            order_key: manualProduct.order_key,
+                            nome: manualProduct.nome,
+                            descr: manualProduct.descr,
+                            url_img: manualProduct.url_img,
+                            custom_price: manualProduct.custom_price,
+                            resolved_price: getDisplayedProductPrice(manualProduct)
+                        };
+                    }
+
+                    const product = allProducts.find(p => p.nome === orderKey);
+                    if (!product) {
+                        return null;
+                    }
+
+                    return {
+                        item_type: 'catalog',
+                        order_key: product.nome,
+                        codice: product.codice,
+                        selected_listino: product.selected_listino,
+                        custom_price: product.custom_price,
+                        resolved_price: getDisplayedProductPrice(product)
+                    };
+                })
+                .filter(Boolean);
+            return {
+                client_name: $('#client_name').val(),
+                custom_order: customOrder,
+                products: productsToSend,
+                client_header: $('#client_header').val(),
+                client_date: $('#client_date').val(),
+                is_persistent: $('#save_persistent').is(':checked'),
+                layout_settings: { image_position: $('#image_pos').val(), image_width: $('#image_width').val() / 100 },
+                color_settings: { main_bg: $('#main_bg').val(), image_bg: $('#image_bg').val(), text_bg: $('#text_bg').val() },
+                border_settings: {
+                    all: $('#border_all').is(':checked'),
+                    top: $('#border_top').is(':checked'),
+                    bottom: $('#border_bottom').is(':checked'),
+                    inner_v: $('#border_inner_v').is(':checked')
+                }
+            };
+        }
+
+        function saveCurrentDraft() {
+            if (customOrder.length === 0) {
+                alert('La lista dei prodotti è vuota.');
+                return;
+            }
+
+            fetchJson(window.location.origin + '/recent_sessions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(buildSessionPayload())
+            }).then(response => {
+                if (!response.ok) {
+                    return response.json().then(data => {
+                        throw new Error(data.message || 'Errore durante il salvataggio della bozza.');
+                    });
+                }
+                return response.json();
+            }).then(data => {
+                alert(data.message || 'Bozza salvata.');
+                fetchRecentSessions();
+            }).catch(error => {
+                console.error('Errore salvataggio bozza:', error);
+                alert(error.message || 'Impossibile salvare la bozza.');
+            });
+        }
+
+        function escapeHtml(value) {
+            return String(value || '').replace(/[&<>"']/g, match => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[match]));
+        }
+
+        function populateBulkListinoSelect() {
+            const select = $('#bulk_listino_select');
+            select.empty().append('<option value="">Seleziona un listino...</option>');
+            for (const [key, name] of Object.entries(priceLists)) {
+                select.append(`<option value="${key}">${name}</option>`);
+            }
+        }
+
+        function applyBulkListino() {
+            const selectedListino = $('#bulk_listino_select').val();
+            if (!selectedListino) {
+                alert("Per favore, seleziona un listino da applicare.");
+                return;
+            }
+
+            let updatedProducts = 0;
+            
+            customOrder.forEach(itemName => {
+                if (!itemName.startsWith('---')) {
+                    if (findManualProductByOrderKey(itemName)) {
+                        return;
+                    }
+                    const prod = allProducts.find(p => p.nome === itemName);
+                    if (prod) {
+                        prod.selected_listino = selectedListino;
+                        prod.custom_price = null;
+                        prod.saved_resolved_price = null;
+                        updatedProducts += 1;
+                    }
+                }
+            });
+            
+            renderProducts();
+            alert(`Listino "${priceLists[selectedListino]}" applicato a ${updatedProducts} prodotti.`);
+        }
+
+        function clearProductList() {
+            if (confirm("Sei sicuro di voler svuotare l'intera lista dei prodotti?")) {
+                customOrder = [];
+                cleanupUnusedManualProducts();
+                resetManualProductForm();
+                renderProducts();
+            }
+        }
+
+        function showClientModal() {
+            $('#overlay, #client-modal').show();
+            if (!$('#client_date').val()) {
+                $('#client_date').val(defaultDateValue());
+            }
+        }
+        function validateClientInfo() { $('#overlay, #client-modal').hide(); }
+        
+        function showAgentModal() {
+            $('#overlay, #agent-modal').show();
+        }
+        function showHelpModal() {
+            $('#overlay, #help-modal').show();
+        }
+        function closeHelpModal() {
+            $('#overlay, #help-modal').hide();
+        }
+
+        function renderCategories() {
+            const catTree = $('#category-tree'); catTree.empty();
+            sortByName(Object.values(categories)).forEach(cat => cat.parent === 0 && catTree.append(buildCategoryNode(cat)));
+        }
+        function buildCategoryNode(category) {
+            const li = $(`<li><input type="checkbox" id="cat-${category.id}" onchange="updateProductList()"> <label for="cat-${category.id}">${category.name}</label></li>`);
+            if (category.children?.length) {
+                const ul = $('<ul></ul>');
+                sortByName(category.children).forEach(child => ul.append(buildCategoryNode(child)));
+                li.append(ul);
+            }
+            return li;
+        }
+        function sortByName(items) {
+            return [...items].sort((left, right) => String(left.name || left.nome || '').localeCompare(String(right.name || right.nome || ''), 'it', { sensitivity: 'base' }));
+        }
+        function syncCustomOrderFromDom() {
+            customOrder = $('#products-list li').map(function() { return $(this).data('name'); }).get();
+        }
+        function isTitleMarker(itemName) {
+            return typeof itemName === 'string' && itemName.startsWith('--- ') && itemName.endsWith(' ---');
+        }
+        function buildCategoryMarker(category) {
+            return `--- [CAT:${category.id}] ${category.name.trim()} ---`;
+        }
+        function buildCategoryMarkerWithLabel(categoryId, label) {
+            return `--- [CAT:${categoryId}] ${label.trim()} ---`;
+        }
+        function buildManualOrderKey(manualId) {
+            return `[[MANUAL:${manualId}]]`;
+        }
+        function parseManualOrderKey(itemName) {
+            if (typeof itemName !== 'string') {
+                return null;
+            }
+            const match = itemName.match(/^\[\[MANUAL:(.+)\]\]$/);
+            return match ? match[1] : null;
+        }
+        function findManualProductByOrderKey(orderKey) {
+            const manualId = parseManualOrderKey(orderKey);
+            if (!manualId) {
+                return null;
+            }
+            return manualProducts.find(product => String(product.manual_id) === manualId) || null;
+        }
+        function parseTitleMarker(itemName) {
+            if (!isTitleMarker(itemName)) {
+                return null;
+            }
+
+            const rawTitle = itemName.slice(4, -4);
+            const categoryMatch = rawTitle.match(/^\[CAT:(\d+)\]\s+(.*)$/);
+            if (categoryMatch) {
+                return { type: 'category', categoryId: parseInt(categoryMatch[1], 10), label: categoryMatch[2] };
+            }
+
+            return { type: 'manual', label: rawTitle };
+        }
+        function getExplicitSelectedCategories() {
+            const selectedNodes = $('input[id^="cat-"]:checked').map(function() {
+                const id = parseInt(this.id.replace('cat-', ''), 10);
+                return findCategoryById(id, Object.values(categories));
+            }).get().filter(Boolean);
+            const selectedIds = new Set(selectedNodes.map(node => node.id));
+            return sortByName(selectedNodes.filter(node => !hasSelectedAncestor(node, selectedIds)));
+        }
+        function hasSelectedAncestor(category, selectedIds) {
+            let parentId = category.parent;
+            while (parentId && parentId !== 0) {
+                if (selectedIds.has(parentId)) {
+                    return true;
+                }
+                const parentNode = findCategoryById(parentId, Object.values(categories));
+                if (!parentNode) {
+                    break;
+                }
+                parentId = parentNode.parent;
+            }
+            return false;
+        }
+        function getSelectedCategoryIds() {
+            const ids = new Set();
+            $('input[id^="cat-"]:checked').each(function() {
+                const id = parseInt(this.id.replace('cat-', '')); ids.add(id);
+                const cat = findCategoryById(id, Object.values(categories));
+                if (cat) addAllChildren(cat, ids);
+            });
+            return Array.from(ids);
+        }
+        function findCategoryById(id, nodes) {
+            for (const node of nodes) {
+                if (node.id === id) return node;
+                if (node.children) { const found = findCategoryById(id, node.children); if (found) return found; }
+            }
+            return null;
+        }
+        function addAllChildren(category, idSet) { category.children?.forEach(child => { idSet.add(child.id); addAllChildren(child, idSet); }); }
+        function addUsedCodeForItem(itemName, usedCodes) {
+            if (findManualProductByOrderKey(itemName)) {
+                return;
+            }
+            const product = allProducts.find(entry => entry.nome === itemName);
+            if (product?.codice) {
+                usedCodes.add(product.codice);
+            }
+        }
+        function getSelectedCategoryIdsFor(category) {
+            const ids = new Set([category.id]);
+            addAllChildren(category, ids);
+            return ids;
+        }
+        function buildProductsForCategory(category, usedCodes) {
+            const categoryIds = getSelectedCategoryIdsFor(category);
+            return sortByName(
+                allProducts.filter(product => {
+                    if (!product.codice || usedCodes.has(product.codice)) {
+                        return false;
+                    }
+                    return product.category_ids.some(categoryId => categoryIds.has(categoryId));
+                })
+            );
+        }
+        function updateProductList() {
+            const selectedCategories = getExplicitSelectedCategories();
+            const selectedCategoryIds = new Set(selectedCategories.map(category => category.id));
+            const existingCategoryIds = new Set();
+            const nextOrder = [];
+            const usedCodes = new Set();
+
+            for (let index = 0; index < customOrder.length; index += 1) {
+                const currentItem = customOrder[index];
+                const titleInfo = parseTitleMarker(currentItem);
+
+                if (titleInfo?.type === 'category') {
+                    const sectionItems = [];
+                    let lookahead = index + 1;
+                    while (lookahead < customOrder.length && !isTitleMarker(customOrder[lookahead])) {
+                        sectionItems.push(customOrder[lookahead]);
+                        lookahead += 1;
+                    }
+
+                    if (selectedCategoryIds.has(titleInfo.categoryId)) {
+                        nextOrder.push(currentItem);
+                        existingCategoryIds.add(titleInfo.categoryId);
+                        sectionItems.forEach(item => {
+                            nextOrder.push(item);
+                            addUsedCodeForItem(item, usedCodes);
+                        });
+                    }
+
+                    index = lookahead - 1;
+                    continue;
+                }
+
+                nextOrder.push(currentItem);
+                addUsedCodeForItem(currentItem, usedCodes);
+            }
+
+            selectedCategories.forEach(category => {
+                if (existingCategoryIds.has(category.id)) {
+                    return;
+                }
+
+                const groupedProducts = buildProductsForCategory(category, usedCodes);
+                if (!groupedProducts.length) {
+                    return;
+                }
+
+                nextOrder.push(buildCategoryMarker(category));
+                groupedProducts.forEach(product => {
+                    nextOrder.push(product.nome);
+                    usedCodes.add(product.codice);
+                });
+            });
+
+            const selectedIds = getSelectedCategoryIds();
+            if (!selectedCategories.length && selectedIds.length) {
+                customOrder = sortByName(allProducts.filter(product => product.category_ids.some(catId => selectedIds.includes(catId)))).map(product => product.nome);
+            } else {
+                customOrder = nextOrder;
+            }
+            renderProducts();
+        }
+        $('#search-bar').on('input', function() {
+            const query = $(this).val().trim().toLowerCase();
+            const resultsContainer = $('#search-results'); resultsContainer.empty().show();
+            if (query.length < 2) return;
+            const results = sortByName(allProducts.filter(p => p.nome.toLowerCase().includes(query) || p.codice.toLowerCase().includes(query)));
+            results.slice(0, 10).forEach(product => {
+                const item = $(`<div class="result-item">${product.nome} (${product.codice})</div>`);
+                item.on('click', () => addProductToList(product.nome));
+                resultsContainer.append(item);
+            });
+        });
+        function addProductToList(nome) {
+            if (!customOrder.includes(nome)) { customOrder.push(nome); renderProducts(); }
+            $('#search-bar').val(''); $('#search-results').empty().hide();
+        }
+        function saveManualProduct() {
+            const name = $('#manual_product_name').val().trim();
+            const description = $('#manual_product_description').val().trim();
+            const imageUrl = $('#manual_product_image').val().trim();
+            const priceRaw = $('#manual_product_price').val().trim();
+
+            if (!name) {
+                alert('Inserisci il nome del prodotto fuori catalogo.');
+                return;
+            }
+            if (imageUrl && !/^https?:\/\//i.test(imageUrl)) {
+                alert('L\'URL immagine deve iniziare con http:// o https://');
+                return;
+            }
+
+            const price = priceRaw ? parseFloat(priceRaw) : null;
+            if (price != null && (Number.isNaN(price) || price < 0)) {
+                alert('Il prezzo deve essere un numero positivo.');
+                return;
+            }
+
+            const manualId = currentManualEditId || String(manualProductSequence++);
+            const manualProduct = {
+                item_type: 'manual',
+                manual_id: manualId,
+                order_key: buildManualOrderKey(manualId),
+                nome: name,
+                descr: description,
+                url_img: imageUrl,
+                custom_price: price,
+                saved_resolved_price: price,
+                selected_listino: null
+            };
+
+            const existingIndex = manualProducts.findIndex(product => String(product.manual_id) === String(manualId));
+            if (existingIndex >= 0) {
+                manualProducts[existingIndex] = manualProduct;
+            } else {
+                manualProducts.push(manualProduct);
+                customOrder.push(manualProduct.order_key);
+            }
+
+            resetManualProductForm();
+            renderProducts();
+        }
+        function editManualProduct(orderKey) {
+            const manualProduct = findManualProductByOrderKey(orderKey);
+            if (!manualProduct) {
+                return;
+            }
+
+            currentManualEditId = manualProduct.manual_id;
+            $('#manual_product_id').val(manualProduct.manual_id);
+            $('#manual_product_name').val(manualProduct.nome || '');
+            $('#manual_product_description').val(manualProduct.descr || '');
+            $('#manual_product_image').val(manualProduct.url_img || '');
+            $('#manual_product_price').val(manualProduct.custom_price != null ? manualProduct.custom_price : '');
+            $('#manual_product_name').focus();
+        }
+        function resetManualProductForm() {
+            currentManualEditId = null;
+            $('#manual_product_id').val('');
+            $('#manual_product_name').val('');
+            $('#manual_product_description').val('');
+            $('#manual_product_image').val('');
+            $('#manual_product_price').val('');
+        }
+        function cleanupUnusedManualProducts() {
+            const activeKeys = new Set(customOrder.filter(item => parseManualOrderKey(item)));
+            manualProducts = manualProducts.filter(product => activeKeys.has(product.order_key));
+        }
+        function addTitle() {
+            const title = prompt("Inserisci il titolo della sezione:");
+            if (title) { customOrder.push(`--- ${title.trim()} ---`); renderProducts(); }
+        }
+        function renderProducts() {
+            const prodList = $('#products-list'); prodList.empty();
+            customOrder.forEach(itemName => {
+                const titleInfo = parseTitleMarker(itemName);
+                if (titleInfo) {
+                    const titleClass = titleInfo.type === 'category' ? 'title category-title' : 'title';
+                    const deleteLabel = titleInfo.type === 'category' ? 'Rimuovi categoria' : 'Rimuovi titolo';
+                    const renameButton = titleInfo.type === 'category' ? `<button class="rename-btn" title="Rinomina categoria" data-nome="${itemName}">R</button>` : '';
+                    const li = $(`<li class="${titleClass}" data-name="${itemName}"><span class="title-label">${escapeHtml(titleInfo.label)}</span><span>${renameButton}<button class="delete-btn" title="${deleteLabel}" data-nome="${itemName}">X</button></span></li>`);
+                    prodList.append(li);
+                } else {
+                    const prod = findManualProductByOrderKey(itemName) || allProducts.find(p => p.nome === itemName);
+                    if (!prod) return;
+                    const priceValue = getDisplayedProductPrice(prod);
+                    const listino6Price = prod.prices ? prod.prices['listino_6'] : null;
+                    const isManual = Boolean(findManualProductByOrderKey(itemName));
+                    const isAlert = !isManual && prod.custom_price != null && priceValue != null && listino6Price != null && priceValue < listino6Price;
+                    const listinoOptions = Object.entries(priceLists).map(([key, name]) => `<option value="${key}" ${key === prod.selected_listino ? 'selected' : ''}>${name}</option>`).join('');
+                    const actionControls = isManual
+                        ? `<button class="edit-btn" data-nome="${itemName}">Modifica</button><input type="number" step="0.01" class="price-input" data-nome="${itemName}" value="${priceValue !== null ? priceValue : ''}" placeholder="Prezzo">`
+                        : `<select class="listino-select" data-nome="${prod.nome}"><option value="">Listino...</option>${listinoOptions}</select><input type="number" step="0.01" class="price-input" data-nome="${prod.nome}" value="${priceValue !== null ? priceValue : ''}" placeholder="Prezzo">`;
+                    const badge = isManual ? '<span class="manual-badge">Fuori catalogo</span>' : '';
+                    const li = $(`<li data-name="${itemName}" class="${isAlert ? 'alert' : ''}"><span class="product-label">${escapeHtml(prod.nome)}${badge}</span><span>${actionControls}</span><button class="delete-btn" data-nome="${itemName}">X</button></li>`);
+                    prodList.append(li);
+                }
+            });
+        }
+        $(document).on('change', '.listino-select', function() {
+            const nome = $(this).data('nome'), prod = allProducts.find(p => p.nome === nome);
+            if(prod) { prod.selected_listino = $(this).val() || null; prod.custom_price = null; prod.saved_resolved_price = null; renderProducts(); }
+        });
+        $(document).on('change', '.price-input', function() {
+            const nome = $(this).data('nome');
+            const manualProduct = findManualProductByOrderKey(nome);
+            if (manualProduct) {
+                const price = $(this).val();
+                manualProduct.custom_price = price ? parseFloat(price) : null;
+                manualProduct.saved_resolved_price = manualProduct.custom_price;
+                renderProducts();
+                return;
+            }
+
+            const prod = allProducts.find(p => p.nome === nome);
+            if(prod) { const price = $(this).val(); prod.custom_price = price ? parseFloat(price) : null; prod.selected_listino = null; prod.saved_resolved_price = null; renderProducts(); }
+        });
+        $(document).on('click', '.delete-btn', function() {
+            const itemName = $(this).data('nome');
+            const titleInfo = parseTitleMarker(itemName);
+            if (titleInfo?.type === 'category') {
+                const nextOrder = [];
+                let skippingCategory = false;
+                customOrder.forEach(currentItem => {
+                    if (currentItem === itemName) {
+                        skippingCategory = true;
+                        return;
+                    }
+                    if (skippingCategory && isTitleMarker(currentItem)) {
+                        skippingCategory = false;
+                    }
+                    if (!skippingCategory) {
+                        nextOrder.push(currentItem);
+                    }
+                });
+                customOrder = nextOrder;
+                $(`#cat-${titleInfo.categoryId}`).prop('checked', false);
+            } else {
+                customOrder = customOrder.filter(item => item !== itemName);
+            }
+            cleanupUnusedManualProducts();
+            if (parseManualOrderKey(itemName) && currentManualEditId === parseManualOrderKey(itemName)) {
+                resetManualProductForm();
+            }
+            renderProducts();
+        });
+        $(document).on('click', '.edit-btn', function() {
+            editManualProduct($(this).data('nome'));
+        });
+        $(document).on('click', '.rename-btn', function() {
+            const itemName = $(this).data('nome');
+            const titleInfo = parseTitleMarker(itemName);
+            if (titleInfo?.type !== 'category') {
+                return;
+            }
+
+            const newLabel = prompt('Nuovo nome categoria:', titleInfo.label);
+            if (!newLabel || !newLabel.trim()) {
+                return;
+            }
+
+            customOrder = customOrder.map(currentItem => currentItem === itemName ? buildCategoryMarkerWithLabel(titleInfo.categoryId, newLabel) : currentItem);
+            renderProducts();
+        });
+        function saveContactInfo() {
+            const contactData = { 
+                agent_name: $('#contact_name_modal').val(), 
+                phone: $('#contact_phone_modal').val(), 
+                email: $('#contact_email_modal').val() 
+            };
+            fetchJson(window.location.origin + '/update_contact', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(contactData)
+            }).then(response => response.json()).then(data => { 
+                alert(data.message);
+                $('#overlay, #agent-modal').hide();
+            })
+            .catch(error => { console.error('Errore salvataggio contatti:', error); alert('Errore di rete durante il salvataggio.'); });
+        }
+        function updatePreview() {
+            const canvas = document.getElementById('preview'); const ctx = canvas.getContext('2d');
+            const width = canvas.width, height = canvas.height;
+            const imgWidth = width * ($('#image_width').val() / 100);
+            const pos = $('#image_pos').val();
+            ctx.clearRect(0, 0, width, height);
+            ctx.fillStyle = $('#main_bg').val(); ctx.fillRect(0, 0, width, height);
+            ctx.fillStyle = $('#image_bg').val(); ctx.fillRect(pos === 'left' ? 0 : width - imgWidth, 0, imgWidth, height);
+            ctx.fillStyle = $('#text_bg').val(); ctx.fillRect(pos === 'left' ? imgWidth : 0, 0, width - imgWidth, height);
+            ctx.strokeStyle = 'black'; ctx.lineWidth = 1;
+            if ($('#border_all').is(':checked')) { ctx.strokeRect(0, 0, width, height); }
+            if ($('#border_top').is(':checked')) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(width, 0); ctx.stroke(); }
+            if ($('#border_bottom').is(':checked')) { ctx.beginPath(); ctx.moveTo(0, height); ctx.lineTo(width, height); ctx.stroke(); }
+            if ($('#border_inner_v').is(':checked')) { ctx.beginPath(); ctx.moveTo(pos === 'left' ? imgWidth : width - imgWidth, 0); ctx.lineTo(pos === 'left' ? imgWidth : width - imgWidth, height); ctx.stroke(); }
+        }
+
+        function getDisplayedProductPrice(product) {
+            if (product.custom_price != null) {
+                return product.custom_price;
+            }
+            if (product.saved_resolved_price != null) {
+                return product.saved_resolved_price;
+            }
+            if (product.selected_listino) {
+                return product.prices ? product.prices[product.selected_listino] ?? null : null;
+            }
+            return null;
+        }
+
+        function buildPriceUpdatesMessage(priceUpdates) {
+            const header = ['Questi prodotti hanno un prezzo aggiornato su WooCommerce:', ''];
+            const lines = priceUpdates.map(item => `${item.nome} (${item.codice}) - ${item.listino_label}: ${item.quote_price.toFixed(2)} EUR -> ${item.current_price.toFixed(2)} EUR`);
+            header.push(...lines);
+            header.push('');
+            header.push('Premi OK per aggiornare ai prezzi nuovi, Annulla per mantenere quelli attuali.');
+            return header.join('\n');
+        }
+
+        function buildManualPriceAlertMessage(alerts) {
+            const header = ['Prezzi manuali sotto listino 6.', 'Chiedere conferma in direzione.', ''];
+            const lines = alerts.map(item => `${item.nome} (${item.codice}): ${item.manual_price.toFixed(2)} EUR sotto soglia ${item.listino_6_price.toFixed(2)} EUR`);
+            header.push(...lines);
+            header.push('');
+            header.push('Premi OK per procedere e inviare email alla direzione, Annulla per fermarti.');
+            return header.join('\n');
+        }
+
+        function applyLivePriceUpdatesToState(priceUpdates) {
+            priceUpdates.forEach(item => {
+                const prod = allProducts.find(product => product.codice === item.codice);
+                if (!prod) return;
+                if (!prod.prices) {
+                    prod.prices = {};
+                }
+                prod.prices[item.selected_listino] = item.current_price;
+                if (prod.selected_listino === item.selected_listino && prod.custom_price == null) {
+                    prod.saved_resolved_price = item.current_price;
+                }
+            });
+            renderProducts();
+        }
+
+        function triggerPdfDownload(payload) {
+            return fetchJson(window.location.origin + '/generate_pdf', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(response => {
+                if (!response.ok) {
+                    return response.json().then(data => {
+                        throw new Error(data.message || 'Errore nella generazione del PDF sul server.');
+                    });
+                }
+                return response.blob();
+            }).then(blob => {
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = 'catalogo.pdf';
+                document.body.appendChild(a); a.click(); a.remove();
+                window.URL.revokeObjectURL(url);
+                fetchRecentSessions();
+            });
+        }
+        
+        function generatePDF() {
+            if (customOrder.length === 0) { alert("La lista dei prodotti è vuota."); return; }
+
+            const generateBtn = $('#generate-pdf-btn');
+            generateBtn.text('Generazione in corso...').prop('disabled', true);
+
+            const payload = buildSessionPayload();
+
+            fetchJson(window.location.origin + '/validate_pdf', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(response => {
+                if (!response.ok) {
+                    return response.json().then(data => {
+                        throw new Error(data.message || 'Errore durante la validazione del preventivo.');
+                    });
+                }
+                return response.json();
+            }).then(validation => {
+                if (validation.price_updates?.length) {
+                    payload.reviewed_price_updates = true;
+                    payload.apply_price_updates = window.confirm(buildPriceUpdatesMessage(validation.price_updates));
+                    if (payload.apply_price_updates) {
+                        applyLivePriceUpdatesToState(validation.price_updates);
+                        payload.products = buildSessionPayload().products;
+                    }
+                }
+
+                if (validation.manual_price_alerts?.length) {
+                    const confirmed = window.confirm(buildManualPriceAlertMessage(validation.manual_price_alerts));
+                    if (!confirmed) {
+                        throw new Error('Generazione PDF annullata.');
+                    }
+                    payload.confirm_manual_price_alerts = true;
+                }
+
+                return triggerPdfDownload(payload);
+            }).catch(error => {
+                console.error('Errore generazione PDF:', error);
+                alert(error.message || 'Si è verificato un errore durante la generazione del PDF.');
+            }).finally(() => {
+                generateBtn.text('Genera PDF').prop('disabled', false);
+            });
+        }
+    </script>
+</body>
+</html>

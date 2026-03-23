@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestione Utenti</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 0; background: #f8f9fa; color: #212529; }
+        .page { max-width: 1180px; margin: 0 auto; padding: 24px; }
+        .header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+        .header-actions { display: flex; gap: 10px; align-items: center; }
+        .card { background: #fff; border: 1px solid #dee2e6; border-radius: 10px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 18px; }
+        h1, h2 { margin-top: 0; color: #343a40; }
+        .notice { padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; }
+        .notice.success { background: #d1e7dd; color: #0f5132; }
+        .notice.error { background: #f8d7da; color: #842029; }
+        .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+        .field { display: flex; flex-direction: column; gap: 6px; }
+        .field.full { grid-column: 1 / -1; }
+        label { font-weight: 600; }
+        input { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid #ced4da; border-radius: 6px; }
+        button, .link-btn { background: #0d6efd; color: #fff; border: none; padding: 10px 14px; border-radius: 6px; cursor: pointer; text-decoration: none; display: inline-block; }
+        button:hover, .link-btn:hover { background: #0b5ed7; }
+        .secondary-btn { background: #6c757d; }
+        .secondary-btn:hover { background: #5c636a; }
+        .danger-btn { background: #dc3545; }
+        .danger-btn:hover { background: #bb2d3b; }
+        .user-card { border-top: 1px solid #e9ecef; padding-top: 16px; margin-top: 16px; }
+        .user-card:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
+        .user-meta { margin-bottom: 10px; color: #6c757d; }
+        .actions { display: flex; gap: 10px; margin-top: 14px; }
+        .admin-badge { display: inline-block; margin-left: 8px; background: #e7f1ff; color: #0d6efd; padding: 3px 8px; border-radius: 999px; font-size: 0.8rem; }
+        @media (max-width: 980px) {
+            .grid { grid-template-columns: 1fr 1fr; }
+        }
+        @media (max-width: 640px) {
+            .header { flex-direction: column; align-items: flex-start; }
+            .grid { grid-template-columns: 1fr; }
+            .actions { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <div class="header">
+            <div>
+                <h1>Gestione Utenti</h1>
+                <div class="user-meta">Accesso amministrativo riservato a: <strong>{{ admin_username }}</strong></div>
+            </div>
+            <div class="header-actions">
+                <a class="link-btn secondary-btn" href="/">Torna al catalogo</a>
+                <a class="link-btn secondary-btn" href="/logout">Logout</a>
+            </div>
+        </div>
+
+        {% if success %}
+        <div class="notice success">{{ success }}</div>
+        {% endif %}
+        {% if error %}
+        <div class="notice error">{{ error }}</div>
+        {% endif %}
+
+        <div class="card">
+            <h2>Crea Nuovo Utente</h2>
+            <form method="post" action="/admin/users">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="grid">
+                    <div class="field">
+                        <label for="username">Username</label>
+                        <input id="username" name="username" maxlength="80" required>
+                    </div>
+                    <div class="field">
+                        <label for="agent_name">Nome agente</label>
+                        <input id="agent_name" name="agent_name" maxlength="120" required>
+                    </div>
+                    <div class="field">
+                        <label for="phone">Telefono</label>
+                        <input id="phone" name="phone" maxlength="60">
+                    </div>
+                    <div class="field">
+                        <label for="email">Email</label>
+                        <input id="email" name="email" maxlength="255" type="email">
+                    </div>
+                    <div class="field">
+                        <label for="password">Password</label>
+                        <input id="password" name="password" minlength="8" type="password" required>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="submit">Crea utente</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Utenti Esistenti</h2>
+            {% for managed_user in users %}
+            <div class="user-card">
+                <div class="user-meta">
+                    ID {{ managed_user.id }} - {{ managed_user.username }}
+                    {% if managed_user.username == admin_username %}<span class="admin-badge">Admin</span>{% endif %}
+                </div>
+                <form method="post" action="/admin/users/{{ managed_user.id }}/update">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="grid">
+                        <div class="field">
+                            <label>Username</label>
+                            <input name="username" maxlength="80" required value="{{ managed_user.username }}">
+                        </div>
+                        <div class="field">
+                            <label>Nome agente</label>
+                            <input name="agent_name" maxlength="120" required value="{{ managed_user.agent_name or '' }}">
+                        </div>
+                        <div class="field">
+                            <label>Telefono</label>
+                            <input name="phone" maxlength="60" value="{{ managed_user.phone or '' }}">
+                        </div>
+                        <div class="field">
+                            <label>Email</label>
+                            <input name="email" maxlength="255" type="email" value="{{ managed_user.email or '' }}">
+                        </div>
+                        <div class="field">
+                            <label>Nuova password</label>
+                            <input name="password" minlength="8" type="password" placeholder="Lascia vuoto per non cambiarla">
+                        </div>
+                    </div>
+                    <div class="actions">
+                        <button type="submit">Salva modifiche</button>
+                    </div>
+                </form>
+                {% if managed_user.id != user.id %}
+                <form method="post" action="/admin/users/{{ managed_user.id }}/delete" onsubmit="return confirm('Eliminare questo utente?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="actions">
+                        <button class="danger-btn" type="submit">Elimina utente</button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+            {% else %}
+            <div class="user-meta">Nessun utente trovato.</div>
+            {% endfor %}
+        </div>
+    </div>
+</body>
+</html>

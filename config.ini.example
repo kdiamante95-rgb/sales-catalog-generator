@@ -1,0 +1,47 @@
+[App]
+secret_key = CHANGE_ME_WITH_A_LONG_RANDOM_SECRET
+admin_username = admin
+cache_duration_seconds = 1800
+
+[Database]
+user = YOUR_DB_USER
+password = YOUR_DB_PASSWORD
+host = 127.0.0.1
+database = YOUR_DB_NAME
+
+[WooCommerce]
+api_url = https://your-domain.example/shop/wp-json/wc/v3/products
+consumer_key = ck_CHANGE_ME
+consumer_secret = cs_CHANGE_ME
+verify_ssl = true
+ca_bundle_path =
+
+[Logo]
+url = https://your-domain.example/path/to/logo.png
+
+[ContactInfo]
+name = Your Company
+phone = +39 XXX XXX XXXX
+email = info@example.com
+
+[Layout]
+margins = 2.0
+
+[SMTP]
+server = mail.example.com
+port = 465
+user = notifications@example.com
+password = CHANGE_ME
+alert_email = alerts@example.com
+
+[PriceLists]
+; Qui inserire i gruppi/ruoli di Ultimate Member associati ai listini.
+; Il valore a destra deve corrispondere allo slug del gruppo Ultimate Member in WooCommerce.
+listino_0 = nessuno
+listino_1 = um_listino1
+listino_2 = um_listino2
+listino_3 = um_listino3
+listino_4 = um_listino4
+listino_5 = um_listino5
+listino_6 = um_listino6
+listino_7 = um_listino7
