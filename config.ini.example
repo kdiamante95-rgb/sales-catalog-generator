@@ -35,8 +35,8 @@ password = CHANGE_ME
 alert_email = alerts@example.com
 
 [PriceLists]
-; Qui inserire i gruppi/ruoli di Ultimate Member associati ai listini.
-; Il valore a destra deve corrispondere allo slug del gruppo Ultimate Member in WooCommerce.
+; Enter the Ultimate Member groups/roles associated with the price lists here.
+; The value on the right must match the Ultimate Member group slug in WooCommerce.
 listino_0 = nessuno
 listino_1 = um_listino1
 listino_2 = um_listino2
