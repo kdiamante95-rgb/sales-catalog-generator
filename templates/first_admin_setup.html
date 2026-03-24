@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>Primo Accesso Admin</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #eef3f8; }
+        .setup-box { width: min(560px, calc(100vw - 32px)); background: #fff; border: 1px solid #d8e1ea; border-radius: 12px; padding: 28px; box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08); }
+        h1 { margin-top: 0; color: #084b8f; }
+        p { color: #44556b; line-height: 1.5; }
+        .field { margin-bottom: 14px; }
+        label { display: block; font-weight: 600; margin-bottom: 6px; }
+        input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; }
+        button { width: 100%; padding: 12px 14px; border: none; border-radius: 8px; background: #084b8f; color: #fff; font-weight: 600; cursor: pointer; }
+        .error { color: #b42318; margin-bottom: 14px; }
+        .note { background: #f8fafc; border: 1px solid #d8e1ea; border-radius: 8px; padding: 12px 14px; margin-bottom: 18px; }
+    </style>
+</head>
+<body>
+    <div class="setup-box">
+        <h1>Benvenuto</h1>
+        <div class="note">
+            Primo accesso rilevato. L'utente amministratore temporaneo e stato creato con le credenziali bootstrap e deve essere sostituito subito con quelle definitive.
+        </div>
+        {% if error %}
+            <div class="error">{{ error }}</div>
+        {% endif %}
+        <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="field">
+                <label for="username">Nuovo username admin</label>
+                <input id="username" name="username" maxlength="80" required value="{{ user.username or bootstrap_username }}">
+            </div>
+            <div class="field">
+                <label for="agent_name">Nome amministratore</label>
+                <input id="agent_name" name="agent_name" maxlength="120" required value="{{ user.agent_name or 'Amministratore' }}">
+            </div>
+            <div class="field">
+                <label for="phone">Telefono</label>
+                <input id="phone" name="phone" maxlength="60" value="{{ user.phone or '' }}">
+            </div>
+            <div class="field">
+                <label for="email">Email</label>
+                <input id="email" name="email" maxlength="255" type="email" value="{{ user.email or '' }}">
+            </div>
+            <div class="field">
+                <label for="password">Nuova password</label>
+                <input id="password" name="password" type="password" minlength="8" required>
+            </div>
+            <div class="field">
+                <label for="password_confirm">Conferma password</label>
+                <input id="password_confirm" name="password_confirm" type="password" minlength="8" required>
+            </div>
+            <button type="submit">Salva credenziali definitive</button>
+        </form>
+    </div>
+</body>
+</html>

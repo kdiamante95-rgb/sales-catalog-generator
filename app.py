@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from functools import wraps
 
 import scrypt
-from flask import Flask, request, jsonify, send_file, render_template, redirect, url_for, abort
+from flask import Flask, request, jsonify, send_file, render_template, redirect, url_for, abort, session
 from flask_wtf.csrf import CSRFProtect, generate_csrf
 import mysql.connector
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
@@ -149,6 +149,10 @@ def load_config():
         'secret_key': parser.get('App', 'secret_key'),
         'admin_username': parser.get('App', 'admin_username', fallback='').strip(),
         'cache_duration': parser.getint('App', 'cache_duration_seconds', fallback=1800),
+        'bootstrap_admin_username': parser.get('Bootstrap', 'admin_username', fallback='admin').strip() or 'admin',
+        'bootstrap_admin_password': parser.get('Bootstrap', 'admin_password', fallback='admin').strip(),
+        'bootstrap_admin_agent_name': parser.get('Bootstrap', 'agent_name', fallback='Amministratore').strip() or 'Amministratore',
+        'bootstrap_pending_user_id': parser.getint('Bootstrap', 'pending_user_id', fallback=0),
         'db_config': get_section_options('Database'),
         'price_lists': get_section_options('PriceLists'),
         'wc_url': parser.get('WooCommerce', 'api_url', fallback=''),
@@ -309,6 +313,64 @@ def clear_failed_login(username, remote_addr):
     key = _build_login_attempt_key(username, remote_addr)
     with _LOGIN_ATTEMPTS_LOCK:
         _LOGIN_ATTEMPTS.pop(key, None)
+
+
+def count_users():
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute('SELECT COUNT(*) FROM users')
+    user_count = cursor.fetchone()[0]
+    conn.close()
+    return int(user_count or 0)
+
+
+def save_config_values(section, updates):
+    parser = configparser.ConfigParser(allow_no_value=True)
+    parser.read(CONFIG_FILE)
+    if not parser.has_section(section):
+        parser.add_section(section)
+
+    for key, value in updates.items():
+        parser.set(section, key, '' if value is None else str(value))
+
+    with open(CONFIG_FILE, 'w', encoding='utf-8') as config_file:
+        parser.write(config_file)
+
+    config.update(load_config())
+
+
+def create_bootstrap_admin_user():
+    bootstrap_username = config.get('bootstrap_admin_username', 'admin')
+    bootstrap_password = config.get('bootstrap_admin_password', 'admin')
+    bootstrap_agent_name = config.get('bootstrap_admin_agent_name', 'Amministratore')
+    password_hash = build_password_hash(bootstrap_password)
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        INSERT INTO users (username, password, phone, agent_name, email)
+        VALUES (%s, %s, %s, %s, %s)
+        """,
+        (bootstrap_username, password_hash, '', bootstrap_agent_name, ''),
+    )
+    conn.commit()
+    user_id = cursor.lastrowid
+    conn.close()
+
+    save_config_values('Bootstrap', {
+        'admin_password': '',
+        'pending_user_id': user_id,
+    })
+
+    return User(user_id, bootstrap_username, '', bootstrap_agent_name, '')
+
+
+def is_bootstrap_setup_pending_for_user(user):
+    if not user:
+        return False
+    pending_user_id = int(config.get('bootstrap_pending_user_id') or 0)
+    return bool(pending_user_id and getattr(user, 'id', None) == pending_user_id)
 
 
 def normalize_pdf_request(payload):
@@ -666,6 +728,22 @@ def load_user(user_id):
         logging.error(f"Errore in load_user: {e}")
         return None
 
+
+@app.before_request
+def enforce_bootstrap_password_change():
+    if not current_user.is_authenticated:
+        return None
+
+    if not is_bootstrap_setup_pending_for_user(current_user):
+        session.pop('force_admin_setup', None)
+        return None
+
+    session['force_admin_setup'] = True
+    allowed_endpoints = {'first_admin_setup', 'logout', 'static'}
+    if request.endpoint in allowed_endpoints or (request.endpoint or '').startswith('static'):
+        return None
+    return redirect(url_for('first_admin_setup'))
+
 # --- ROTTE ---
 @app.route('/health')
 def health():
@@ -675,13 +753,38 @@ def health():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
+    bootstrap_available = False
+    try:
+        bootstrap_available = count_users() == 0 and bool(config.get('bootstrap_admin_password'))
+    except Exception:
+        bootstrap_available = False
+
     if request.method == 'POST':
         username, password = request.form.get('username'), request.form.get('password')
-        if not username or not password: return render_template('login.html', error="Inserire credenziali.")
+        if not username or not password: return render_template('login.html', error="Inserire credenziali.", bootstrap_available=bootstrap_available, bootstrap_username=config.get('bootstrap_admin_username', 'admin'))
         remaining_delay = get_login_backoff_delay(username, request.remote_addr)
         if remaining_delay > 0:
-            return render_template('login.html', error=f"Troppi tentativi falliti. Attendi circa {remaining_delay} secondi e riprova.")
+            return render_template('login.html', error=f"Troppi tentativi falliti. Attendi circa {remaining_delay} secondi e riprova.", bootstrap_available=bootstrap_available, bootstrap_username=config.get('bootstrap_admin_username', 'admin'))
         try:
+            if count_users() == 0:
+                bootstrap_username = config.get('bootstrap_admin_username', 'admin')
+                bootstrap_password = config.get('bootstrap_admin_password', 'admin')
+
+                if not bootstrap_password:
+                    return render_template('login.html', error='Nessun utente presente. Configura le credenziali bootstrap nel file config.ini.', bootstrap_available=False, bootstrap_username=bootstrap_username)
+
+                if username == bootstrap_username and password == bootstrap_password:
+                    user_obj = create_bootstrap_admin_user()
+                    clear_failed_login(username, request.remote_addr)
+                    login_user(user_obj)
+                    session['force_admin_setup'] = True
+                    return redirect(url_for('first_admin_setup'))
+
+                enforced_delay = register_failed_login(username, request.remote_addr)
+                if enforced_delay > 0:
+                    return render_template('login.html', error=f"Credenziali bootstrap non valide. Attendi {enforced_delay} secondi prima del prossimo tentativo.", bootstrap_available=True, bootstrap_username=bootstrap_username)
+                return render_template('login.html', error='Nessun utente presente. Usa le credenziali bootstrap configurate nel file config.ini.', bootstrap_available=True, bootstrap_username=bootstrap_username)
+
             conn = get_db_connection()
             cursor = conn.cursor()
             cursor.execute("SELECT id, username, password, phone, agent_name, email FROM users WHERE username = %s", (username,))
@@ -693,15 +796,77 @@ def login():
                     clear_failed_login(username, request.remote_addr)
                     user_obj = User(user_id, db_username, phone, agent_name, email)
                     login_user(user_obj)
+                    if is_bootstrap_setup_pending_for_user(user_obj):
+                        session['force_admin_setup'] = True
+                        return redirect(url_for('first_admin_setup'))
                     return redirect(url_for('dashboard'))
             enforced_delay = register_failed_login(username, request.remote_addr)
             if enforced_delay > 0:
-                return render_template('login.html', error=f"Credenziali non valide. Attendi {enforced_delay} secondi prima del prossimo tentativo.")
-            return render_template('login.html', error="Credenziali non valide.")
+                return render_template('login.html', error=f"Credenziali non valide. Attendi {enforced_delay} secondi prima del prossimo tentativo.", bootstrap_available=bootstrap_available, bootstrap_username=config.get('bootstrap_admin_username', 'admin'))
+            return render_template('login.html', error="Credenziali non valide.", bootstrap_available=bootstrap_available, bootstrap_username=config.get('bootstrap_admin_username', 'admin'))
         except Exception as e:
             logging.error(f"Errore critico nel login: {e}", exc_info=True)
-            return render_template('login.html', error="Errore del server.")
-    return render_template('login.html')
+            return render_template('login.html', error="Errore del server.", bootstrap_available=bootstrap_available, bootstrap_username=config.get('bootstrap_admin_username', 'admin'))
+    return render_template('login.html', bootstrap_available=bootstrap_available, bootstrap_username=config.get('bootstrap_admin_username', 'admin'))
+
+
+@app.route('/first-admin-setup', methods=['GET', 'POST'])
+@login_required
+def first_admin_setup():
+    if not is_bootstrap_setup_pending_for_user(current_user):
+        session.pop('force_admin_setup', None)
+        return redirect(url_for('dashboard'))
+
+    if request.method == 'POST':
+        try:
+            username = sanitize_text(request.form.get('username'), max_length=80)
+            agent_name = sanitize_text(request.form.get('agent_name'), max_length=120)
+            phone = sanitize_text(request.form.get('phone'), max_length=60)
+            email = sanitize_optional_email(request.form.get('email'))
+            password = sanitize_required_password(request.form.get('password'))
+            password_confirm = sanitize_required_password(request.form.get('password_confirm'))
+
+            if password != password_confirm:
+                raise ValueError('Le password non coincidono.')
+            if not username or not agent_name:
+                raise ValueError('Username e nome amministratore sono obbligatori.')
+
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            cursor.execute('SELECT id FROM users WHERE username = %s AND id != %s', (username, current_user.id))
+            if cursor.fetchone():
+                conn.close()
+                raise ValueError('Esiste gia un utente con questo username.')
+
+            password_hash = build_password_hash(password)
+            cursor.execute(
+                """
+                UPDATE users
+                SET username = %s, password = %s, phone = %s, agent_name = %s, email = %s
+                WHERE id = %s
+                """,
+                (username, password_hash, phone, agent_name, email, current_user.id),
+            )
+            conn.commit()
+            conn.close()
+
+            save_config_values('App', {'admin_username': username})
+            save_config_values('Bootstrap', {'pending_user_id': 0})
+
+            current_user.username = username
+            current_user.agent_name = agent_name
+            current_user.phone = phone
+            current_user.email = email
+            session.pop('force_admin_setup', None)
+
+            return redirect(url_for('dashboard'))
+        except ValueError as e:
+            return render_template('first_admin_setup.html', error=str(e), bootstrap_username=config.get('bootstrap_admin_username', 'admin'), user=current_user)
+        except Exception as e:
+            logging.error('Errore setup primo admin: %s', e, exc_info=True)
+            return render_template('first_admin_setup.html', error='Errore durante il salvataggio del primo amministratore.', bootstrap_username=config.get('bootstrap_admin_username', 'admin'), user=current_user)
+
+    return render_template('first_admin_setup.html', bootstrap_username=config.get('bootstrap_admin_username', 'admin'), user=current_user)
 
 @app.route('/logout')
 @login_required
