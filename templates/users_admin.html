@@ -17,7 +17,8 @@
         .field { display: flex; flex-direction: column; gap: 6px; }
         .field.full { grid-column: 1 / -1; }
         label { font-weight: 600; }
-        input { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid #ced4da; border-radius: 6px; }
+        input, textarea { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid #ced4da; border-radius: 6px; }
+        textarea { min-height: 88px; resize: vertical; }
         button, .link-btn { background: #0d6efd; color: #fff; border: none; padding: 10px 14px; border-radius: 6px; cursor: pointer; text-decoration: none; display: inline-block; }
         button:hover, .link-btn:hover { background: #0b5ed7; }
         .secondary-btn { background: #6c757d; }
@@ -58,6 +59,23 @@
         {% if error %}
         <div class="notice error">{{ error }}</div>
         {% endif %}
+
+        <div class="card">
+            <h2>Intestazione PDF Globale</h2>
+            <div class="user-meta">Questi dati vengono applicati automaticamente alla prima pagina del PDF per tutti gli utenti.</div>
+            <form method="post" action="/admin/company-pdf-settings">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="grid">
+                    <div class="field full">
+                        <label for="cover_header_text">Testo sotto logo prima pagina</label>
+                        <textarea id="cover_header_text" name="cover_header_text" maxlength="1000" placeholder="Via Ciao 10&#10;20100 Milano (MI)&#10;CAP 20100&#10;www.azienda.it&#10;info@azienda.it&#10;Tel. 02 1234567">{{ company_pdf_settings.cover_header_text or '' }}</textarea>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="submit">Salva intestazione globale</button>
+                </div>
+            </form>
+        </div>
 
         <div class="card">
             <h2>Crea Nuovo Utente</h2>

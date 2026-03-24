@@ -1,6 +1,7 @@
 # app.py
 
 import os
+import json
 import logging
 import configparser
 import re
@@ -44,10 +45,15 @@ LOG_DIR = os.path.join(BASE_DIR, 'logs')
 CONFIG_FILE = os.path.join(BASE_DIR, 'config.ini')
 RECENT_SESSIONS_DB = os.path.join(DATA_DIR, 'recent_sessions.sqlite3')
 CATALOG_DB = os.path.join(DATA_DIR, 'catalog.sqlite3')
+COMPANY_PDF_SETTINGS_FILE = os.path.join(DATA_DIR, 'company_pdf_settings.json')
 MAX_RECENT_SESSIONS = 10
 MAX_PERSISTENT_SESSIONS = 3
 ALLOWED_COLORS = {'white', 'lightgrey', 'lightblue'}
 ALLOWED_IMAGE_POSITIONS = {'left', 'right'}
+ALLOWED_PDF_THEMES = {'brand', 'classic', 'premium', 'compact'}
+ALLOWED_PDF_DENSITIES = {'compact', 'balanced', 'premium'}
+ALLOWED_PRODUCT_LAYOUTS = {'standard', 'focus', 'compact'}
+ALLOWED_SECTION_PAGE_MODES = {'separate', 'inline'}
 LISTINO_6_KEY = 'listino_6'
 CATALOG_SYNC_MAX_AGE = timedelta(hours=18)
 LOGIN_FAILURE_THRESHOLD = 5
@@ -77,6 +83,51 @@ def configure_logging():
 
 configure_logging()
 os.makedirs(DATA_DIR, exist_ok=True)
+
+
+def get_default_company_pdf_settings():
+    return {
+        'cover_header_text': '',
+    }
+
+
+def load_company_pdf_settings():
+    defaults = get_default_company_pdf_settings()
+    if not os.path.exists(COMPANY_PDF_SETTINGS_FILE):
+        return defaults
+
+    try:
+        with open(COMPANY_PDF_SETTINGS_FILE, 'r', encoding='utf-8') as settings_file:
+            raw_settings = json.load(settings_file)
+    except (OSError, ValueError, TypeError):
+        logging.warning('Impossibile leggere le impostazioni PDF aziendali globali, uso i default.', exc_info=True)
+        return defaults
+
+    if not isinstance(raw_settings, dict):
+        return defaults
+
+    legacy_lines = []
+    for key in ('cover_header_left', 'cover_header_right'):
+        value = sanitize_text(raw_settings.get(key), max_length=500)
+        if value:
+            legacy_lines.extend([line for line in value.splitlines() if line.strip()])
+
+    cover_header_text = sanitize_text(raw_settings.get('cover_header_text'), max_length=1000)
+    if not cover_header_text and legacy_lines:
+        cover_header_text = '\n'.join(legacy_lines)
+
+    return {
+        'cover_header_text': cover_header_text,
+    }
+
+
+def save_company_pdf_settings(settings):
+    normalized_settings = {
+        'cover_header_text': sanitize_text(settings.get('cover_header_text'), max_length=1000),
+    }
+    with open(COMPANY_PDF_SETTINGS_FILE, 'w', encoding='utf-8') as settings_file:
+        json.dump(normalized_settings, settings_file, ensure_ascii=False, indent=2)
+    return normalized_settings
 
 def load_config():
     """Carica la configurazione in modo sicuro, con valori di default."""
@@ -352,6 +403,55 @@ def normalize_pdf_request(payload):
         'inner_v': bool(payload.get('border_settings', {}).get('inner_v', False)),
     }
 
+    raw_pdf_options = payload.get('pdf_options') if isinstance(payload.get('pdf_options'), dict) else {}
+
+    pdf_theme = sanitize_text(raw_pdf_options.get('theme', 'brand'), max_length=20).lower() or 'brand'
+    if pdf_theme not in ALLOWED_PDF_THEMES:
+        pdf_theme = 'brand'
+
+    density = sanitize_text(raw_pdf_options.get('density', 'balanced'), max_length=20).lower() or 'balanced'
+    if density not in ALLOWED_PDF_DENSITIES:
+        density = 'balanced'
+
+    product_layout = sanitize_text(raw_pdf_options.get('product_layout', 'standard'), max_length=20).lower() or 'standard'
+    if product_layout not in ALLOWED_PRODUCT_LAYOUTS:
+        product_layout = 'standard'
+
+    section_page_mode = sanitize_text(raw_pdf_options.get('section_page_mode', 'separate'), max_length=20).lower() or 'separate'
+    if section_page_mode not in ALLOWED_SECTION_PAGE_MODES:
+        section_page_mode = 'separate'
+
+    products_per_page = raw_pdf_options.get('products_per_page', 4)
+    try:
+        products_per_page = int(products_per_page)
+    except (TypeError, ValueError):
+        products_per_page = 4
+    products_per_page = min(max(products_per_page, 1), 8)
+    company_pdf_settings = load_company_pdf_settings()
+
+    pdf_options = {
+        'theme': pdf_theme,
+        'density': density,
+        'product_layout': product_layout,
+        'section_page_mode': section_page_mode,
+        'products_per_page': products_per_page,
+        'document_title': sanitize_text(raw_pdf_options.get('document_title'), max_length=150),
+        'cover_subtitle': sanitize_text(raw_pdf_options.get('cover_subtitle'), max_length=200),
+        'cover_header_text': company_pdf_settings.get('cover_header_text', ''),
+        'intro_message': sanitize_text(raw_pdf_options.get('intro_message'), max_length=1500),
+        'footer_text': sanitize_text(raw_pdf_options.get('footer_text'), max_length=180),
+        'show_cover_logo': bool(raw_pdf_options.get('show_cover_logo', True)),
+        'show_cover_contacts': bool(raw_pdf_options.get('show_cover_contacts', True)),
+        'show_cover_date': bool(raw_pdf_options.get('show_cover_date', True)),
+        'show_header_logo': bool(raw_pdf_options.get('show_header_logo', True)),
+        'show_prices': bool(raw_pdf_options.get('show_prices', True)),
+        'show_sku': bool(raw_pdf_options.get('show_sku', True)),
+        'show_description': bool(raw_pdf_options.get('show_description', True)),
+        'show_image': bool(raw_pdf_options.get('show_image', True)),
+        'show_page_numbers': bool(raw_pdf_options.get('show_page_numbers', True)),
+        'show_manual_badge': bool(raw_pdf_options.get('show_manual_badge', True)),
+    }
+
     return {
         'client_name': sanitize_text(payload.get('client_name'), max_length=120),
         'client_header': sanitize_text(payload.get('client_header'), max_length=600),
@@ -362,6 +462,7 @@ def normalize_pdf_request(payload):
         'layout_settings': {'image_position': image_position, 'image_width': image_width},
         'color_settings': color_settings,
         'border_settings': border_settings,
+        'pdf_options': pdf_options,
     }
 
 
@@ -612,7 +713,7 @@ def logout():
 @login_required
 def dashboard():
     # Passa l'intero oggetto utente al template per popolare i campi del form
-    return render_template('dashboard.html', user=current_user)
+    return render_template('dashboard.html', user=current_user, company_pdf_settings=load_company_pdf_settings())
 
 
 @app.route('/admin/users', methods=['GET'])
@@ -624,9 +725,26 @@ def admin_users():
         user=current_user,
         users=fetch_all_users(),
         admin_username=config.get('admin_username', ''),
+        company_pdf_settings=load_company_pdf_settings(),
         success=request.args.get('success', ''),
         error=request.args.get('error', ''),
     )
+
+
+@app.route('/admin/company-pdf-settings', methods=['POST'])
+@login_required
+@admin_required
+def update_company_pdf_settings_route():
+    try:
+        save_company_pdf_settings({
+            'cover_header_text': request.form.get('cover_header_text'),
+        })
+        return redirect(url_for('admin_users', success='Intestazione PDF globale aggiornata con successo.'))
+    except ValueError as e:
+        return redirect(url_for('admin_users', error=str(e)))
+    except Exception as e:
+        logging.error('Errore aggiornamento impostazioni PDF globali: %s', e, exc_info=True)
+        return redirect(url_for('admin_users', error='Errore durante il salvataggio delle impostazioni PDF globali.'))
 
 
 @app.route('/admin/users', methods=['POST'])

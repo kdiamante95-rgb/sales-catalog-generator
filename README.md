@@ -1,111 +1,94 @@
-# Catalog Creator
+# Catalog Generator
 
-Catalog Creator is a Flask application for building branded PDF product catalogs starting from WooCommerce data, with support for manual products, quote memory, custom section ordering, and a small admin backend for user management.
+Applicazione Flask per creare cataloghi PDF partendo da prodotti WooCommerce, con dashboard web per ordinamento prodotti, personalizzazione del layout e generazione del PDF finale.
 
-It was designed for internal sales workflows where collaborators need to quickly assemble offers, reorganize products, add non-catalog items, and export a presentation-ready PDF.
+## Funzionalita principali
 
-## Main Capabilities
+- Import prodotti da catalogo WooCommerce
+- Aggiunta di prodotti manuali fuori catalogo
+- Ordinamento personalizzato di prodotti e sezioni
+- Configurazione del layout PDF dalla dashboard
+- Copertina con logo e intestazione aziendale globale
+- Gestione utenti amministratore e utenti operativi
+- Memoria bozze e sessioni recenti
 
-- Import products from WooCommerce categories
-- Reorder sections and products before export
-- Add manual non-catalog products with custom image, description, and price
-- Save recent and pinned quote sessions
-- Generate PDF catalogs with a branded presentation page and category title pages
-- Validate live prices before export
-- Manage collaborator accounts from an admin-only backend
-- Apply exponential login backoff after repeated failed attempts (testing)
+## Struttura del progetto
 
-## Stack
+- `app.py`: applicazione Flask e route principali
+- `pdf_generator.py`: generazione del PDF con ReportLab
+- `woocommerce_client.py`: recupero dati e prezzi da WooCommerce
+- `catalog_store.py`: persistenza locale del catalogo sincronizzato
+- `recent_sessions.py`: salvataggio bozze e sessioni recenti
+- `templates/`: dashboard, login e pannello admin
+- `static/`: asset frontend
 
-- Python 3
-- Flask
-- Flask-Login
-- Flask-WTF
-- MySQL for users
-- SQLite for cached catalog and recent sessions
-- ReportLab for PDF generation
+## Requisiti
 
-## Architecture
+- Python 3.10+
+- Accesso a un database MySQL per utenti e autenticazione
+- Accesso alle API WooCommerce
 
-- MySQL stores user accounts
-- SQLite stores:
-   - cached WooCommerce catalog data
-   - recent and saved sessions
-- WooCommerce is queried both for sync and for live validation before PDF export
-- ReportLab handles final PDF rendering
+## Installazione
 
-## Project Files
-
-- `app.py`: main Flask application
-- `wsgi.py`: WSGI entry point
-- `woocommerce_client.py`: WooCommerce fetching and price lookup
-- `catalog_store.py`: local SQLite catalog store
-- `recent_sessions.py`: saved/recent quote persistence
-- `pdf_generator.py`: PDF generation and email alerts
-- `sync_catalog.py`: full catalog sync script
-- `templates/users_admin.html`: admin panel for managing users
-
-## Configuration
-
-1. Copy `config.ini.example` to `config.ini`
-2. Fill in your real values for:
-   - `secret_key`
-   - database credentials
-   - WooCommerce API credentials
-   - SMTP credentials
-   - logo URL
-3. Set `admin_username` in `[App]` to the username allowed to manage users
-4. In `[PriceLists]`, map each listino key to the corresponding Ultimate Member role/group slug
-
-Example:
-
-```ini
-[App]
-secret_key = CHANGE_ME_WITH_A_LONG_RANDOM_SECRET
-admin_username = admin
-cache_duration_seconds = 1800
-```
-
-## Run Locally
+1. Crea un ambiente virtuale.
+2. Installa le dipendenze:
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate
 pip install -r requirements.txt
-python app.py
 ```
 
-On Linux:
+3. Copia il file di esempio configurazione:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python app.py
+cp config.example.ini config.ini
 ```
 
-## Production Notes
+Su Windows PowerShell:
 
-- Run behind Gunicorn
-- Prefer a dedicated service user
-- Keep `config.ini`, `data/`, and `logs/` out of public web access
-- Do not commit real credentials, SQLite files, or logs
-- If deployed publicly, review image URL handling and login hardening according to your exposure model
+```powershell
+Copy-Item .\config.example.ini .\config.ini
+```
 
-## Security Notes
+4. Compila `config.ini` con i tuoi valori reali.
 
-This repository is prepared for public sharing without live secrets, but you should still review all configuration and deployment values before publishing.
+## Avvio
 
-## Public Repository Checklist
+Con Flask:
 
-Before pushing to GitHub, verify that you are not including:
+```bash
+flask --app app run
+```
 
-- `config.ini` with real credentials
-- `data/` and `*.sqlite3`
-- logs
-- virtual environments
-- customer-specific values, email addresses, or internal domains you do not want to expose
+Oppure tramite entrypoint WSGI:
 
-## License
+```bash
+python wsgi.py
+```
 
-See `LICENSE`.
+## Configurazione
+
+Il progetto usa `config.ini` per:
+
+- chiave segreta Flask
+- credenziali database
+- parametri WooCommerce
+- URL del logo
+- SMTP per notifiche
+- mapping dei listini
+
+Il file `config.example.ini` contiene solo placeholder sicuri.
+
+## Dati locali
+
+Le seguenti risorse vengono create o usate localmente e non vanno versionate:
+
+- `data/`
+- `logs/`
+- `config.ini`
+- database SQLite locali
+
+## Note di pubblicazione
+
+- Questa copia e sanitizzata e non include credenziali reali.
+- Prima dell'uso vanno configurati WooCommerce, database e SMTP.
+- Le impostazioni globali dell'intestazione PDF vengono salvate a runtime dentro `data/`.

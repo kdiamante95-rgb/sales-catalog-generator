@@ -22,7 +22,7 @@
         #products-list li.category-title { background: #dfe7f4; }
         #products-list li .title-label { flex: 1; text-align: center; }
         .alert { background: #fff3cd; border-left: 4px solid #ffc107; }
-        #preview { width: 100%; height: 150px; border: 1px solid #000; box-sizing: border-box; }
+        #preview { width: 100%; height: 190px; border: 1px solid #b7c5d6; border-radius: 12px; box-sizing: border-box; cursor: pointer; background: linear-gradient(180deg, #f7fafc 0%, #eef3f8 100%); }
         .modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 30px; border-radius: 8px; z-index: 1000; box-shadow: 0 5px 15px rgba(0,0,0,0.3); width: 400px; }
         #overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 999; }
         .delete-btn { background: #dc3545; font-weight: bold; padding: 3px 8px; }
@@ -71,12 +71,36 @@
         .product-label { display: flex; align-items: center; gap: 6px; min-width: 0; }
         .edit-btn { background: #198754; font-weight: bold; padding: 3px 8px; }
         .edit-btn:hover { background: #157347; }
+        .options-stack { display: flex; flex-direction: column; gap: 18px; }
+        .option-group { border: 1px solid #d9e2ec; border-radius: 8px; padding: 14px; background: #fbfcfe; }
+        .option-group h3 { margin: 0 0 12px; font-size: 1rem; color: #084b8f; }
+        .option-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .option-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+        .option-grid-1 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        .option-grid-3 label, .option-grid-2 label, .option-grid-1 label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .option-grid-3 input, .option-grid-3 select, .option-grid-3 textarea,
+        .option-grid-2 input, .option-grid-2 select, .option-grid-2 textarea,
+        .option-grid-1 input, .option-grid-1 select, .option-grid-1 textarea {
+            width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #ced4da; border-radius: 4px;
+        }
+        .check-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 18px; }
+        .check-grid label { display: flex; align-items: center; gap: 8px; font-weight: normal; margin-bottom: 0; }
+        .check-grid input { width: auto; }
+        .preset-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+        .preset-bar input, .preset-bar select { padding: 8px; border: 1px solid #ced4da; border-radius: 4px; }
+        .preview-note { font-size: 0.88rem; color: #6c757d; margin-top: 8px; }
+        .preview-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+        .preview-card { border: 1px solid #d9e2ec; border-radius: 10px; padding: 12px; background: #fbfcfe; }
+        .preview-card h3 { margin: 0 0 10px; color: #084b8f; font-size: 0.98rem; }
+        .preview-page { width: 100%; height: 260px; border: 1px solid #b7c5d6; border-radius: 12px; background: linear-gradient(180deg, #f7fafc 0%, #eef3f8 100%); display: block; }
         @media (max-width: 1100px) {
             .container { flex-direction: column; }
         }
         @media (max-width: 800px) {
             .modal-layout { grid-template-columns: 1fr; }
             .manual-product-form { grid-template-columns: 1fr; }
+            .option-grid-3, .option-grid-2, .check-grid { grid-template-columns: 1fr; }
+            .preview-gallery { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -130,12 +154,34 @@
         <h2>Aiuto Creatore Cataloghi</h2>
         <ol class="help-list">
             <li>Compila cliente, note offerta e data. Mantieni le note entro 2 righe per evitare una pagina extra in copertina.</li>
-            <li>Seleziona le categorie per importare i prodotti da catalogo oppure aggiungi un prodotto fuori catalogo con nome, descrizione, immagine e prezzo.</li>
-            <li>Nel riquadro Ordina e Personalizza puoi trascinare prodotti e gruppi, rinominare i gruppi con il tasto R e impostare listino o prezzo manuale.</li>
-            <li>Usa Salva Bozza per conservare il lavoro. I cataloghi salvati restano in alto, quelli recenti sotto.</li>
-            <li>Quando premi Genera PDF, il sistema controlla i prezzi live per i prodotti di catalogo e ti avvisa se ci sono aggiornamenti o prezzi manuali sotto soglia.</li>
+            <li>Seleziona le categorie per importare i prodotti da catalogo oppure aggiungi un prodotto fuori catalogo con nome, descrizione, immagine, prezzo e link immagine.</li>
+            <li>Nel riquadro Ordina e Personalizza puoi trascinare prodotti e gruppi, rinominare i gruppi con il tasto R, applicare un listino, inserire un prezzo manuale e modificare i prodotti fuori catalogo.</li>
+            <li>Usa Salva Bozza per conservare il lavoro. Puoi tenere fino a 3 cataloghi salvati e 7 recenti, poi ricaricarli dalla memoria cataloghi.</li>
+            <li>Nel Configuratore PDF puoi scegliere tema, densita, layout prodotto, numero prodotti per pagina, copertina, footer, colori, bordi e visibilita di logo, prezzi, descrizioni e codici.</li>
+            <li>L'anteprima PDF mostra prima pagina, pagina sezione e pagina prodotti, cosi puoi controllare il layout prima di generare il file finale.</li>
+            <li>Con Modifica Dati Agente aggiorni nome, telefono ed email usati automaticamente in copertina, footer e notifiche.</li>
+            <li>Quando premi Genera PDF, il sistema controlla i prezzi live dei prodotti a catalogo e segnala sia gli aggiornamenti WooCommerce sia gli eventuali prezzi manuali sotto soglia prima di procedere.</li>
         </ol>
         <button type="button" class="secondary-btn" onclick="closeHelpModal()" style="width: 100%; margin-top: 15px;">Chiudi</button>
+    </div>
+
+    <div id="preview-modal" class="modal large">
+        <h2>Anteprima PDF</h2>
+        <div class="preview-gallery">
+            <div class="preview-card">
+                <h3>Prima Pagina</h3>
+                <canvas id="preview-cover-page" class="preview-page"></canvas>
+            </div>
+            <div class="preview-card">
+                <h3>Pagina Sezione</h3>
+                <canvas id="preview-section-page" class="preview-page"></canvas>
+            </div>
+            <div class="preview-card">
+                <h3>Pagina Prodotti</h3>
+                <canvas id="preview-product-page" class="preview-page"></canvas>
+            </div>
+        </div>
+        <button type="button" class="secondary-btn" onclick="closePreviewModal()" style="width: 100%; margin-top: 15px;">Chiudi</button>
     </div>
 
     <div class="container">
@@ -195,24 +241,77 @@
                 </div>
             </div>
             <div class="section">
-                <h2>4. Layout PDF</h2>
-                <div class="customization-grid">
-                    <div><label>Posizione Immagine:</label><select id="image_pos"><option value="left" selected>Sinistra</option><option value="right">Destra</option></select></div>
-                    <div><label>Larghezza Immagine (%):</label><input type="range" id="image_width" min="10" max="50" value="25"></div>
-                    <div><label>Sfondo Principale:</label><select id="main_bg"><option value="white" selected>Bianco</option><option value="lightgrey">Grigio</option><option value="lightblue">Azzurro</option></select></div>
-                    <div><label>Sfondo Immagine:</label><select id="image_bg"><option value="white" selected>Bianco</option><option value="lightgrey">Grigio</option><option value="lightblue">Azzurro</option></select></div>
-                    <div><label>Sfondo Testo:</label><select id="text_bg"><option value="white" selected>Bianco</option><option value="lightgrey">Grigio</option><option value="lightblue">Azzurro</option></select></div>
+                <h2>4. Configuratore PDF</h2>
+                <div class="preset-bar">
+                    <input type="text" id="pdf_preset_name" maxlength="60" placeholder="Nome preset PDF">
+                    <button type="button" onclick="savePdfPreset()">Salva preset</button>
+                    <select id="pdf_preset_select"><option value="">Preset salvati...</option></select>
+                    <button type="button" class="secondary-btn" onclick="loadPdfPreset()">Carica</button>
+                    <button type="button" class="secondary-btn" onclick="deletePdfPreset()">Elimina</button>
                 </div>
-                <div class="borders-form">
-                    <label>Bordi Tabella:</label>
-                    <div class="options-container">
-                        <span><input type="checkbox" id="border_all" checked> <label for="border_all">Tutti</label></span>
-                        <span><input type="checkbox" id="border_top"> <label for="border_top">Sopra</label></span>
-                        <span><input type="checkbox" id="border_bottom"> <label for="border_bottom">Sotto</label></span>
-                        <span><input type="checkbox" id="border_inner_v"> <label for="border_inner_v">Verticale Interno</label></span>
+                <div class="options-stack">
+                    <div class="option-group">
+                        <h3>Stile Documento</h3>
+                        <div class="option-grid-3">
+                            <div><label for="pdf_theme">Tema</label><select id="pdf_theme"><option value="brand">Brand blu/giallo</option><option value="classic">Classico</option><option value="premium">Premium</option><option value="compact">Compatto</option></select></div>
+                            <div><label for="pdf_density">Densita pagina</label><select id="pdf_density"><option value="compact">Compatta</option><option value="balanced">Bilanciata</option><option value="premium">Premium</option></select></div>
+                            <div><label for="product_layout">Layout prodotto</label><select id="product_layout"><option value="standard">Standard</option><option value="focus">Focus immagine</option><option value="compact">Compatto</option></select></div>
+                            <div><label for="products_per_page">Prodotti per pagina</label><select id="products_per_page"><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option></select></div>
+                            <div><label for="image_pos">Posizione immagine</label><select id="image_pos"><option value="left" selected>Sinistra</option><option value="right">Destra</option></select></div>
+                            <div><label for="image_width">Larghezza immagine (%)</label><input type="range" id="image_width" min="10" max="50" value="25"></div>
+                            <div><label for="section_page_mode">Titoli categoria</label><select id="section_page_mode"><option value="separate">Pagina separata</option><option value="inline">In linea</option></select></div>
+                        </div>
+                    </div>
+
+                    <div class="option-group">
+                        <h3>Copertina E Footer</h3>
+                        <div class="option-grid-2">
+                            <div><label for="document_title">Titolo documento</label><input type="text" id="document_title" maxlength="150" placeholder="Catalogo prodotti"></div>
+                            <div><label for="cover_subtitle">Sottotitolo</label><input type="text" id="cover_subtitle" maxlength="200" placeholder="Offerta personalizzata"></div>
+                            <div class="full-width" style="grid-column: 1 / -1;"><label for="cover_header_text">Testo sotto logo prima pagina</label><textarea id="cover_header_text" rows="5" readonly placeholder="Configurato da admin"></textarea></div>
+                            <div class="full-width" style="grid-column: 1 / -1; font-size: 0.92rem; color: #6c757d;">Questi dati sono globali e vengono gestiti dal backend admin per tutti gli utenti.</div>
+                            <div class="full-width" style="grid-column: 1 / -1;"><label for="intro_message">Messaggio introduttivo</label><textarea id="intro_message" rows="3" placeholder="Breve testo introduttivo in copertina"></textarea></div>
+                            <div class="full-width" style="grid-column: 1 / -1;"><label for="footer_text">Testo footer</label><input type="text" id="footer_text" maxlength="180" placeholder="Validita offerta, sito, nota finale..."></div>
+                        </div>
+                        <div class="check-grid" style="margin-top: 12px;">
+                            <label for="show_cover_logo"><input type="checkbox" id="show_cover_logo" checked> Mostra logo in copertina</label>
+                            <label for="show_cover_contacts"><input type="checkbox" id="show_cover_contacts" checked> Mostra contatti in copertina</label>
+                            <label for="show_cover_date"><input type="checkbox" id="show_cover_date" checked> Mostra data in copertina</label>
+                            <label for="show_header_logo"><input type="checkbox" id="show_header_logo" checked> Mostra logo nelle pagine interne</label>
+                            <label for="show_page_numbers"><input type="checkbox" id="show_page_numbers" checked> Mostra numeri pagina</label>
+                        </div>
+                    </div>
+
+                    <div class="option-group">
+                        <h3>Contenuti Prodotto</h3>
+                        <div class="check-grid">
+                            <label for="show_image"><input type="checkbox" id="show_image" checked> Mostra immagine</label>
+                            <label for="show_prices"><input type="checkbox" id="show_prices" checked> Mostra prezzi</label>
+                            <label for="show_sku"><input type="checkbox" id="show_sku" checked> Mostra codice prodotto</label>
+                            <label for="show_description"><input type="checkbox" id="show_description" checked> Mostra descrizione</label>
+                            <label for="show_manual_badge"><input type="checkbox" id="show_manual_badge" checked> Evidenzia prodotti fuori catalogo</label>
+                        </div>
+                    </div>
+
+                    <div class="option-group">
+                        <h3>Colori E Bordi</h3>
+                        <div class="option-grid-3">
+                            <div><label for="main_bg">Sfondo principale</label><select id="main_bg"><option value="white" selected>Bianco</option><option value="lightgrey">Grigio</option><option value="lightblue">Azzurro</option></select></div>
+                            <div><label for="image_bg">Sfondo immagine</label><select id="image_bg"><option value="white" selected>Bianco</option><option value="lightgrey">Grigio</option><option value="lightblue">Azzurro</option></select></div>
+                            <div><label for="text_bg">Sfondo testo</label><select id="text_bg"><option value="white" selected>Bianco</option><option value="lightgrey">Grigio</option><option value="lightblue">Azzurro</option></select></div>
+                        </div>
+                        <div class="borders-form" style="margin-top: 12px;">
+                            <label>Bordi tabella</label>
+                            <div class="options-container">
+                                <span><input type="checkbox" id="border_all" checked> <label for="border_all">Tutti</label></span>
+                                <span><input type="checkbox" id="border_top"> <label for="border_top">Sopra</label></span>
+                                <span><input type="checkbox" id="border_bottom"> <label for="border_bottom">Sotto</label></span>
+                                <span><input type="checkbox" id="border_inner_v"> <label for="border_inner_v">Verticale interno</label></span>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <div style="margin-top: 15px;"><label>Anteprima Layout:</label><canvas id="preview"></canvas></div>
+                <div style="margin-top: 15px;"><label>Anteprima layout</label><canvas id="preview"></canvas><div class="preview-note">Anteprima rapida del blocco prodotto: tema, immagine, struttura e accenti principali.</div></div>
                 <button onclick="showAgentModal()" style="width: 100%; margin-top: 15px; background-color: #6c757d;">Modifica Dati Agente</button>
             </div>
             <div class="inline-actions">
@@ -224,8 +323,30 @@
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
+    <script id="company-pdf-settings" type="application/json">{{ company_pdf_settings|tojson }}</script>
     <script>
+        const PDF_PRESET_STORAGE_KEY = 'catalogCreatorPdfPresets';
         let allProducts = [], manualProducts = [], categories = {}, priceLists = {}, customOrder = [], recentSessions = [], productsLoaded = false, pendingSessionPayload = null, manualProductSequence = 1, currentManualEditId = null;
+
+        function getCompanyPdfSettings() {
+            const source = document.getElementById('company-pdf-settings');
+            if (!source) {
+                return { cover_header_text: '' };
+            }
+
+            try {
+                const parsed = JSON.parse(source.textContent || '{}');
+                const legacyLeft = parsed.cover_header_left || '';
+                const legacyRight = parsed.cover_header_right || '';
+                const legacyCombined = [legacyLeft, legacyRight].filter(Boolean).join('\n');
+                return {
+                    cover_header_text: parsed.cover_header_text || legacyCombined || ''
+                };
+            } catch (error) {
+                console.error('Errore lettura impostazioni PDF globali:', error);
+                return { cover_header_text: '' };
+            }
+        }
 
         $(document).ready(function() {
             $('#products-list').sortable({
@@ -259,10 +380,13 @@
                 },
                 update: syncCustomOrderFromDom
             });
+            applyPdfOptions(getDefaultPdfOptions());
+            refreshPdfPresetSelect();
             showClientModal();
             fetchData();
             fetchRecentSessions();
-            $('#image_pos, #image_width, #main_bg, #image_bg, #text_bg, input[id^="border_"]').on('change', updatePreview);
+            $('#pdf_theme, #pdf_density, #product_layout, #products_per_page, #image_pos, #image_width, #section_page_mode, #document_title, #cover_subtitle, #intro_message, #footer_text, #main_bg, #image_bg, #text_bg, input[id^="border_"], input[id^="show_"]').on('change input', updatePreview);
+            $('#preview').on('click', openPreviewModal);
         });
 
         function getCsrfToken() {
@@ -276,6 +400,147 @@
                 requestOptions.headers['X-CSRFToken'] = getCsrfToken();
             }
             return fetch(url, requestOptions);
+        }
+
+        function getDefaultPdfOptions() {
+            const companyPdfSettings = getCompanyPdfSettings();
+            return {
+                theme: 'brand',
+                density: 'balanced',
+                product_layout: 'standard',
+                products_per_page: 4,
+                section_page_mode: 'separate',
+                document_title: 'Catalogo Prodotti',
+                cover_subtitle: 'Offerta personalizzata',
+                cover_header_text: companyPdfSettings.cover_header_text,
+                intro_message: '',
+                footer_text: '',
+                show_cover_logo: true,
+                show_cover_contacts: true,
+                show_cover_date: true,
+                show_header_logo: true,
+                show_prices: true,
+                show_sku: true,
+                show_description: true,
+                show_image: true,
+                show_page_numbers: true,
+                show_manual_badge: true
+            };
+        }
+
+        function collectPdfOptions() {
+            return {
+                theme: $('#pdf_theme').val() || 'brand',
+                density: $('#pdf_density').val() || 'balanced',
+                product_layout: $('#product_layout').val() || 'standard',
+                products_per_page: parseInt($('#products_per_page').val(), 10) || 4,
+                section_page_mode: $('#section_page_mode').val() || 'separate',
+                document_title: $('#document_title').val().trim(),
+                cover_subtitle: $('#cover_subtitle').val().trim(),
+                cover_header_text: $('#cover_header_text').val().trim(),
+                intro_message: $('#intro_message').val().trim(),
+                footer_text: $('#footer_text').val().trim(),
+                show_cover_logo: $('#show_cover_logo').is(':checked'),
+                show_cover_contacts: $('#show_cover_contacts').is(':checked'),
+                show_cover_date: $('#show_cover_date').is(':checked'),
+                show_header_logo: $('#show_header_logo').is(':checked'),
+                show_prices: $('#show_prices').is(':checked'),
+                show_sku: $('#show_sku').is(':checked'),
+                show_description: $('#show_description').is(':checked'),
+                show_image: $('#show_image').is(':checked'),
+                show_page_numbers: $('#show_page_numbers').is(':checked'),
+                show_manual_badge: $('#show_manual_badge').is(':checked')
+            };
+        }
+
+        function applyPdfOptions(options = {}) {
+            const pdfOptions = { ...getDefaultPdfOptions(), ...(options || {}) };
+            $('#pdf_theme').val(pdfOptions.theme);
+            $('#pdf_density').val(pdfOptions.density);
+            $('#product_layout').val(pdfOptions.product_layout);
+            $('#products_per_page').val(String(pdfOptions.products_per_page || 4));
+            $('#section_page_mode').val(pdfOptions.section_page_mode);
+            $('#document_title').val(pdfOptions.document_title || '');
+            $('#cover_subtitle').val(pdfOptions.cover_subtitle || '');
+            $('#cover_header_text').val(pdfOptions.cover_header_text || '');
+            $('#intro_message').val(pdfOptions.intro_message || '');
+            $('#footer_text').val(pdfOptions.footer_text || '');
+            $('#show_cover_logo').prop('checked', Boolean(pdfOptions.show_cover_logo));
+            $('#show_cover_contacts').prop('checked', Boolean(pdfOptions.show_cover_contacts));
+            $('#show_cover_date').prop('checked', Boolean(pdfOptions.show_cover_date));
+            $('#show_header_logo').prop('checked', Boolean(pdfOptions.show_header_logo));
+            $('#show_prices').prop('checked', Boolean(pdfOptions.show_prices));
+            $('#show_sku').prop('checked', Boolean(pdfOptions.show_sku));
+            $('#show_description').prop('checked', Boolean(pdfOptions.show_description));
+            $('#show_image').prop('checked', Boolean(pdfOptions.show_image));
+            $('#show_page_numbers').prop('checked', Boolean(pdfOptions.show_page_numbers));
+            $('#show_manual_badge').prop('checked', Boolean(pdfOptions.show_manual_badge));
+        }
+
+        function getStoredPdfPresets() {
+            try {
+                const raw = localStorage.getItem(PDF_PRESET_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (error) {
+                console.error('Errore lettura preset PDF:', error);
+                return [];
+            }
+        }
+
+        function saveStoredPdfPresets(presets) {
+            localStorage.setItem(PDF_PRESET_STORAGE_KEY, JSON.stringify(presets));
+        }
+
+        function refreshPdfPresetSelect() {
+            const select = $('#pdf_preset_select');
+            const presets = getStoredPdfPresets().sort((left, right) => String(left.name).localeCompare(String(right.name), 'it', { sensitivity: 'base' }));
+            select.empty().append('<option value="">Preset salvati...</option>');
+            presets.forEach(preset => {
+                select.append($('<option></option>').val(preset.name).text(preset.name));
+            });
+        }
+
+        function savePdfPreset() {
+            const presetName = $('#pdf_preset_name').val().trim();
+            if (!presetName) {
+                alert('Inserisci un nome preset.');
+                return;
+            }
+
+            const presets = getStoredPdfPresets().filter(preset => preset.name !== presetName);
+            presets.push({ name: presetName, options: collectPdfOptions() });
+            saveStoredPdfPresets(presets);
+            refreshPdfPresetSelect();
+            $('#pdf_preset_select').val(presetName);
+        }
+
+        function loadPdfPreset() {
+            const presetName = $('#pdf_preset_select').val();
+            if (!presetName) {
+                alert('Seleziona un preset da caricare.');
+                return;
+            }
+            const preset = getStoredPdfPresets().find(item => item.name === presetName);
+            if (!preset) {
+                alert('Preset non trovato.');
+                return;
+            }
+            applyPdfOptions(preset.options || {});
+            $('#pdf_preset_name').val(presetName);
+            updatePreview();
+        }
+
+        function deletePdfPreset() {
+            const presetName = $('#pdf_preset_select').val();
+            if (!presetName) {
+                alert('Seleziona un preset da eliminare.');
+                return;
+            }
+            const nextPresets = getStoredPdfPresets().filter(item => item.name !== presetName);
+            saveStoredPdfPresets(nextPresets);
+            refreshPdfPresetSelect();
+            $('#pdf_preset_select').val('');
         }
         
         function fetchData() {
@@ -446,6 +711,7 @@
             $('#border_top').prop('checked', Boolean(payload.border_settings?.top));
             $('#border_bottom').prop('checked', Boolean(payload.border_settings?.bottom));
             $('#border_inner_v').prop('checked', Boolean(payload.border_settings?.inner_v));
+            applyPdfOptions(payload.pdf_options || {});
             renderProducts();
             updatePreview();
         }
@@ -474,6 +740,7 @@
             $('#client_header').val('');
             $('#client_date').val(defaultDateValue());
             $('#save_persistent').prop('checked', false);
+            applyPdfOptions(getDefaultPdfOptions());
             $('#search-bar').val('');
             $('#search-results').empty().hide();
             renderProducts();
@@ -526,7 +793,8 @@
                     top: $('#border_top').is(':checked'),
                     bottom: $('#border_bottom').is(':checked'),
                     inner_v: $('#border_inner_v').is(':checked')
-                }
+                },
+                pdf_options: collectPdfOptions()
             };
         }
 
@@ -621,6 +889,13 @@
         }
         function closeHelpModal() {
             $('#overlay, #help-modal').hide();
+        }
+        function openPreviewModal() {
+            $('#overlay, #preview-modal').show();
+            updatePreviewPages();
+        }
+        function closePreviewModal() {
+            $('#overlay, #preview-modal').hide();
         }
 
         function renderCategories() {
@@ -1004,20 +1279,314 @@
             })
             .catch(error => { console.error('Errore salvataggio contatti:', error); alert('Errore di rete durante il salvataggio.'); });
         }
-        function updatePreview() {
-            const canvas = document.getElementById('preview'); const ctx = canvas.getContext('2d');
-            const width = canvas.width, height = canvas.height;
-            const imgWidth = width * ($('#image_width').val() / 100);
-            const pos = $('#image_pos').val();
+        function getPreviewPalette() {
+            return {
+                brand: { primary: '#084b8f', accent: '#efe319', text: '#243447', line: '#084b8f', muted: '#64748b' },
+                classic: { primary: '#2f4858', accent: '#d9e2ec', text: '#1f2933', line: '#9fb3c8', muted: '#52606d' },
+                premium: { primary: '#052c54', accent: '#efe319', text: '#17212b', line: '#c8b56a', muted: '#6b7280' },
+                compact: { primary: '#084b8f', accent: '#c9d8e8', text: '#243447', line: '#9db6d3', muted: '#64748b' }
+            }[$('#pdf_theme').val()] || { primary: '#084b8f', accent: '#efe319', text: '#243447', line: '#084b8f', muted: '#64748b' };
+        }
+
+        function getCanvasMetrics(canvas) {
+            const rect = canvas.getBoundingClientRect();
+            const width = Math.max(Math.round(rect.width), 1);
+            const height = Math.max(Math.round(rect.height), 1);
+            const dpr = window.devicePixelRatio || 1;
+
+            if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+                canvas.width = Math.round(width * dpr);
+                canvas.height = Math.round(height * dpr);
+            }
+
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            return {
+                ctx,
+                width,
+                height,
+                isRenderable: rect.width >= 40 && rect.height >= 40
+            };
+        }
+
+        function drawRoundedRect(ctx, x, y, width, height, radius, fillStyle, strokeStyle = null, lineWidth = 1) {
+            if (width <= 0 || height <= 0) {
+                return;
+            }
+            const safeRadius = Math.min(radius, width / 2, height / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + safeRadius, y);
+            ctx.arcTo(x + width, y, x + width, y + height, safeRadius);
+            ctx.arcTo(x + width, y + height, x, y + height, safeRadius);
+            ctx.arcTo(x, y + height, x, y, safeRadius);
+            ctx.arcTo(x, y, x + width, y, safeRadius);
+            ctx.closePath();
+            if (fillStyle) {
+                ctx.fillStyle = fillStyle;
+                ctx.fill();
+            }
+            if (strokeStyle) {
+                ctx.strokeStyle = strokeStyle;
+                ctx.lineWidth = lineWidth;
+                ctx.stroke();
+            }
+        }
+
+        function drawPreviewPageShell(ctx, width, height, palette, options = {}) {
+            const pageMargin = options.pageMargin ?? 14;
+            const pageX = pageMargin;
+            const pageY = pageMargin;
+            const pageWidth = Math.max(width - (pageMargin * 2), 24);
+            const pageHeight = Math.max(height - (pageMargin * 2), 24);
+
             ctx.clearRect(0, 0, width, height);
-            ctx.fillStyle = $('#main_bg').val(); ctx.fillRect(0, 0, width, height);
-            ctx.fillStyle = $('#image_bg').val(); ctx.fillRect(pos === 'left' ? 0 : width - imgWidth, 0, imgWidth, height);
-            ctx.fillStyle = $('#text_bg').val(); ctx.fillRect(pos === 'left' ? imgWidth : 0, 0, width - imgWidth, height);
-            ctx.strokeStyle = 'black'; ctx.lineWidth = 1;
-            if ($('#border_all').is(':checked')) { ctx.strokeRect(0, 0, width, height); }
-            if ($('#border_top').is(':checked')) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(width, 0); ctx.stroke(); }
-            if ($('#border_bottom').is(':checked')) { ctx.beginPath(); ctx.moveTo(0, height); ctx.lineTo(width, height); ctx.stroke(); }
-            if ($('#border_inner_v').is(':checked')) { ctx.beginPath(); ctx.moveTo(pos === 'left' ? imgWidth : width - imgWidth, 0); ctx.lineTo(pos === 'left' ? imgWidth : width - imgWidth, height); ctx.stroke(); }
+            ctx.fillStyle = '#eef3f8';
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
+            ctx.shadowBlur = 18;
+            ctx.shadowOffsetY = 8;
+            drawRoundedRect(ctx, pageX, pageY, pageWidth, pageHeight, 14, '#ffffff');
+            ctx.restore();
+
+            drawRoundedRect(ctx, pageX, pageY, pageWidth, pageHeight, 14, '#ffffff', '#d8e1ea', 1);
+
+            const headerHeight = Math.min(options.headerHeight ?? Math.max(pageHeight * 0.09, 24), Math.max(pageHeight - 8, 8));
+            const accentHeight = options.accentHeight ?? 4;
+            ctx.fillStyle = palette.primary;
+            ctx.fillRect(pageX, pageY, pageWidth, headerHeight);
+            ctx.fillStyle = palette.accent;
+            ctx.fillRect(pageX, pageY + headerHeight, pageWidth, accentHeight);
+
+            return {
+                pageX,
+                pageY,
+                pageWidth,
+                pageHeight,
+                headerHeight,
+                accentHeight,
+                contentX: pageX + 16,
+                contentY: pageY + headerHeight + accentHeight + 14,
+                contentWidth: Math.max(pageWidth - 32, 8),
+                contentHeight: Math.max(pageHeight - headerHeight - accentHeight - 28, 8),
+            };
+        }
+
+        function drawPreviewLines(ctx, lines, x, startY, maxWidth, lineHeight) {
+            let y = startY;
+            lines.forEach(line => {
+                const safeLine = String(line || '');
+                const shortened = safeLine.length > 44 ? `${safeLine.slice(0, 41)}...` : safeLine;
+                ctx.fillText(shortened, x, y, maxWidth);
+                y += lineHeight;
+            });
+            return y;
+        }
+
+        function drawPreviewHeaderMeta(ctx, shell, palette, options = {}) {
+            const showLogo = options.showLogo !== false;
+            const headerLines = ($('#cover_header_text').val() || 'Via Azienda 10\n20100 Milano\nwww.azienda.it').split('\n').map(line => line.trim()).filter(Boolean).slice(0, 3);
+            const logoBadgeWidth = Math.min(96, shell.pageWidth * 0.24);
+            const logoBadgeHeight = 24;
+            const logoX = shell.pageX + (shell.pageWidth - logoBadgeWidth) / 2;
+            const logoY = shell.pageY + Math.max((shell.headerHeight - logoBadgeHeight) / 2, 2);
+
+            if (showLogo) {
+                drawRoundedRect(ctx, logoX, logoY, logoBadgeWidth, logoBadgeHeight, 8, '#ffffff', '#d8e1ea', 1);
+                ctx.fillStyle = palette.primary;
+                ctx.font = 'bold 10px Segoe UI';
+                ctx.textAlign = 'center';
+                ctx.fillText('LOGO', shell.pageX + (shell.pageWidth / 2), logoY + 15);
+            }
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '9px Segoe UI';
+            ctx.textAlign = 'center';
+            drawPreviewLines(ctx, headerLines, shell.pageX + (shell.pageWidth / 2), logoY + logoBadgeHeight + 12, shell.pageWidth - 24, 10);
+            ctx.textAlign = 'left';
+        }
+
+        function drawProductBlock(ctx, x, y, width, height, options = {}) {
+            const theme = $('#pdf_theme').val();
+            const layout = $('#product_layout').val();
+            const showImage = $('#show_image').is(':checked');
+            const showPrice = $('#show_prices').is(':checked');
+            const showDescription = $('#show_description').is(':checked');
+            const showSku = $('#show_sku').is(':checked');
+            const pos = $('#image_pos').val();
+            const productsPerPage = parseInt($('#products_per_page').val(), 10) || 4;
+            const imgWidth = showImage ? width * ($('#image_width').val() / 100) : 0;
+            const palette = getPreviewPalette();
+
+            drawRoundedRect(ctx, x, y, width, height, 10, $('#main_bg').val(), '#d3dde7', 1);
+
+            if (showImage) {
+                const imageX = pos === 'left' ? x : x + width - imgWidth;
+                ctx.fillStyle = $('#image_bg').val();
+                drawRoundedRect(ctx, imageX + 1, y + 1, imgWidth - 2, height - 2, 9, $('#image_bg').val());
+                ctx.fillStyle = palette.line;
+                const imageInset = 10;
+                const visualWidth = Math.max(imgWidth - (imageInset * 2), 12);
+                const visualHeight = Math.max(height - 20, 26);
+                drawRoundedRect(ctx, imageX + imageInset, y + 10, visualWidth, visualHeight, 8, '#dbe6f2');
+                ctx.strokeStyle = palette.line;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(imageX + imageInset + 8, y + visualHeight - 2);
+                ctx.lineTo(imageX + imageInset + 22, y + visualHeight - 18);
+                ctx.lineTo(imageX + imageInset + 36, y + visualHeight - 8);
+                ctx.lineTo(imageX + imageInset + visualWidth - 10, y + 18);
+                ctx.stroke();
+            }
+
+            let textX = x + 14;
+            let textWidth = width - 24;
+            if (showImage) {
+                if (pos === 'left') {
+                    textX = x + imgWidth + 14;
+                    textWidth = width - imgWidth - 24;
+                } else {
+                    textX = x + 14;
+                    textWidth = width - imgWidth - 24;
+                }
+            }
+
+            ctx.fillStyle = $('#text_bg').val();
+            drawRoundedRect(ctx, textX - 6, y + 1, textWidth + 4, height - 2, 9, $('#text_bg').val());
+
+            ctx.fillStyle = palette.text;
+            const titleFontSize = productsPerPage >= 5 ? 11 : (layout === 'compact' ? 12 : 14);
+            ctx.font = `bold ${titleFontSize}px Segoe UI`;
+            ctx.fillText('Nome prodotto di esempio', textX, y + 22, textWidth - 8);
+
+            ctx.fillStyle = palette.muted;
+            ctx.font = `${productsPerPage >= 5 ? 10 : 11}px Segoe UI`;
+            let lineY = y + 40;
+            if (showSku) {
+                lineY = drawPreviewLines(ctx, ['Codice: ABC-123'], textX, lineY, textWidth - 8, 14);
+            }
+            if (showPrice) {
+                lineY = drawPreviewLines(ctx, ['Prezzo: 99,00 € iva escl.'], textX, lineY, textWidth - 8, 14);
+            }
+            if (showDescription) {
+                const descriptionLines = ['Descrizione breve del prodotto e punti chiave', 'con una seconda riga credibile e ben spaziata.'];
+                lineY = drawPreviewLines(ctx, descriptionLines, textX, lineY + 2, textWidth - 8, 15);
+                if (layout !== 'compact' && productsPerPage <= 4) {
+                    lineY = drawPreviewLines(ctx, ['Compatibile con il layout reale del PDF finale.'], textX, lineY, textWidth - 8, 15);
+                }
+            }
+
+            ctx.strokeStyle = palette.line;
+            ctx.lineWidth = 1;
+            if ($('#border_all').is(':checked')) { ctx.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1); }
+            if ($('#border_top').is(':checked')) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + width, y); ctx.stroke(); }
+            if ($('#border_bottom').is(':checked')) { ctx.beginPath(); ctx.moveTo(x, y + height - 1); ctx.lineTo(x + width, y + height - 1); ctx.stroke(); }
+            if ($('#border_inner_v').is(':checked') && showImage) {
+                const dividerX = pos === 'left' ? x + imgWidth : x + width - imgWidth;
+                ctx.beginPath(); ctx.moveTo(dividerX, y); ctx.lineTo(dividerX, y + height); ctx.stroke();
+            }
+        }
+
+        function drawCoverPreview(canvas) {
+            const { ctx, width, height, isRenderable } = getCanvasMetrics(canvas);
+            if (!isRenderable) {
+                ctx.clearRect(0, 0, width, height);
+                return;
+            }
+            const palette = getPreviewPalette();
+            const shell = drawPreviewPageShell(ctx, width, height, palette, { headerHeight: 42, pageMargin: 16 });
+            const topBandBottom = shell.pageY + shell.headerHeight + shell.accentHeight;
+            drawPreviewHeaderMeta(ctx, shell, palette, { showLogo: $('#show_cover_logo').is(':checked') });
+            drawRoundedRect(ctx, shell.contentX + 8, topBandBottom + 18, shell.contentWidth - 16, 112, 12, '#ffffff', palette.line, 1.2);
+            ctx.fillStyle = palette.primary;
+            ctx.font = 'bold 16px Segoe UI';
+            ctx.textAlign = 'center';
+            ctx.fillText($('#document_title').val() || 'Catalogo Prodotti', shell.pageX + (shell.pageWidth / 2), topBandBottom + 50);
+            ctx.fillStyle = palette.text;
+            ctx.font = '12px Segoe UI';
+            const subtitle = $('#cover_subtitle').val() || 'Offerta personalizzata';
+            ctx.fillText(subtitle, shell.pageX + (shell.pageWidth / 2), topBandBottom + 71);
+            const clientName = $('#client_name').val() || 'Nome Cliente';
+            ctx.fillText(clientName, shell.pageX + (shell.pageWidth / 2), topBandBottom + 92);
+            if ($('#show_cover_date').is(':checked')) {
+                ctx.fillStyle = palette.primary;
+                ctx.font = '11px Segoe UI';
+                ctx.fillText($('#client_date').val() || '24/03/2026', shell.pageX + (shell.pageWidth / 2), topBandBottom + 111);
+            }
+            ctx.textAlign = 'left';
+        }
+
+        function drawSectionPreview(canvas) {
+            const { ctx, width, height, isRenderable } = getCanvasMetrics(canvas);
+            if (!isRenderable) {
+                ctx.clearRect(0, 0, width, height);
+                return;
+            }
+            const palette = getPreviewPalette();
+            const shell = drawPreviewPageShell(ctx, width, height, palette, { headerHeight: 34, pageMargin: 16 });
+            drawPreviewHeaderMeta(ctx, shell, palette, { showLogo: $('#show_header_logo').is(':checked') });
+            if ($('#section_page_mode').val() === 'separate') {
+                ctx.fillStyle = palette.primary;
+                drawRoundedRect(ctx, shell.contentX + 8, shell.pageY + 96, shell.contentWidth - 16, 54, 10, palette.primary);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 16px Segoe UI';
+                ctx.textAlign = 'center';
+                ctx.fillText('Categoria / Sezione', shell.pageX + (shell.pageWidth / 2), shell.pageY + 128);
+            } else {
+                ctx.fillStyle = palette.primary;
+                ctx.font = 'bold 15px Segoe UI';
+                ctx.fillText('Categoria / Sezione', shell.contentX, shell.contentY + 6);
+                ctx.fillStyle = palette.accent;
+                ctx.fillRect(shell.contentX, shell.contentY + 14, 72, 4);
+                drawProductBlock(ctx, shell.contentX, shell.contentY + 30, shell.contentWidth, Math.min(112, shell.contentHeight - 36));
+            }
+            ctx.textAlign = 'left';
+        }
+
+        function drawProductPagePreview(canvas) {
+            const { ctx, width, height, isRenderable } = getCanvasMetrics(canvas);
+            if (!isRenderable) {
+                ctx.clearRect(0, 0, width, height);
+                return;
+            }
+            const rows = 2;
+            const blockGap = 10;
+
+            const palette = getPreviewPalette();
+            const shell = drawPreviewPageShell(ctx, width, height, palette, { headerHeight: 34, pageMargin: 16 });
+            drawPreviewHeaderMeta(ctx, shell, palette, { showLogo: $('#show_header_logo').is(':checked') });
+            const availableHeight = shell.contentHeight;
+            const blockHeight = Math.max((availableHeight - (blockGap * (rows - 1))) / rows, 42);
+
+            for (let index = 0; index < rows; index += 1) {
+                const cardY = shell.contentY + (index * (blockHeight + blockGap));
+                drawProductBlock(ctx, shell.contentX, cardY, shell.contentWidth, blockHeight);
+            }
+        }
+
+        function updatePreviewPages() {
+            const coverCanvas = document.getElementById('preview-cover-page');
+            const sectionCanvas = document.getElementById('preview-section-page');
+            const productCanvas = document.getElementById('preview-product-page');
+            if (!coverCanvas || !sectionCanvas || !productCanvas) {
+                return;
+            }
+            drawCoverPreview(coverCanvas);
+            drawSectionPreview(sectionCanvas);
+            drawProductPagePreview(productCanvas);
+        }
+
+        function updatePreview() {
+            const canvas = document.getElementById('preview');
+            const { ctx, width, height, isRenderable } = getCanvasMetrics(canvas);
+            if (!isRenderable) {
+                return;
+            }
+            const palette = getPreviewPalette();
+            const shell = drawPreviewPageShell(ctx, width, height, palette, { headerHeight: 20, pageMargin: 12 });
+            drawProductBlock(ctx, shell.contentX, shell.contentY, shell.contentWidth, shell.contentHeight - 4);
+            updatePreviewPages();
         }
 
         function getDisplayedProductPrice(product) {
